@@ -4,6 +4,7 @@ import { ShoppingBag, Trash2, ArrowLeft, ShieldCheck, Clock, RotateCcw, AlertTri
 import { useCart } from "../context/CartContext";
 import IconeInstrumento from "../components/IconeInstrumento";
 import SeletorQuantidade from "../components/SeletorQuantidade";
+import AvisoAjusteEstoque from "../components/AvisoAjusteEstoque";
 import { formatarBRL } from "../components/ProdutoCard";
 
 /*
@@ -82,6 +83,8 @@ export default function Carrinho() {
     restaurarRetirado,
     descartarRetirado,
     descartarRetirados,
+    ajustesDeEstoque,
+    dispensarAjustes,
     carregando,
   } = useCart();
   const navigate = useNavigate();
@@ -117,6 +120,9 @@ export default function Carrinho() {
     return (
       <div className="container container-medio">
         <div className="pagina-titulo"><h1>Seu carrinho</h1></div>
+        {/* RN0032 — se o estoque zerou todos os itens, o carrinho fica
+            vazio, mas o cliente precisa saber por quê. */}
+        <AvisoAjusteEstoque ajustes={ajustesDeEstoque} aoDispensar={dispensarAjustes} />
         <div className="card card-pad estado-vazio" data-testid="carrinho-vazio">
           <ShoppingBag size={40} strokeWidth={1.3} />
           <p>Seu carrinho está vazio.</p>
@@ -136,6 +142,9 @@ export default function Carrinho() {
       </div>
 
       {erro && <div className="erro-form" data-testid="erro-carrinho">{erro}</div>}
+
+      {/* RN0032 — o estoque mudou e o carrinho foi ajustado. */}
+      <AvisoAjusteEstoque ajustes={ajustesDeEstoque} aoDispensar={dispensarAjustes} />
 
       {/* RNF0042 — o que saiu do carrinho quando o prazo venceu. */}
       {retirados.length > 0 && (

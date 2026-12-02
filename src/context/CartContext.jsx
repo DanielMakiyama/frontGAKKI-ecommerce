@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "./AuthContext";
 
@@ -9,16 +9,48 @@ export function CartProvider({ children }) {
   const [carrinho, setCarrinho] = useState(null);
   const [carregando, setCarregando] = useState(false);
 
+  /*
+   * RN0032 — ajustes de estoque ainda não vistos pelo cliente.
+   *
+   * O backend devolve os ajustes UMA vez: na leitura que os fez. Se essa
+   * leitura for a do cabeçalho, a tela do carrinho já não os receberia.
+   * Por isso ficam guardados aqui até o cliente dispensar o aviso. Por
+   * instrumento: ajustado duas vezes, vale a quantidade anterior do
+   * primeiro ajuste e a atual do último.
+   */
+  const [ajustesDeEstoque, setAjustesDeEstoque] = useState([]);
+
+  const receber = useCallback((data) => {
+    setCarrinho(data);
+    const novos = data?.ajustesDeEstoque ?? [];
+    if (novos.length === 0) return;
+
+    setAjustesDeEstoque((pendentes) => {
+      const porInstrumento = new Map(pendentes.map((a) => [a.instrumentoId, a]));
+      for (const ajuste of novos) {
+        const anterior = porInstrumento.get(ajuste.instrumentoId);
+        porInstrumento.set(ajuste.instrumentoId, anterior
+          ? { ...ajuste, quantidadeAnterior: anterior.quantidadeAnterior }
+          : ajuste);
+      }
+      return [...porInstrumento.values()];
+    });
+  }, []);
+
+  const dispensarAjustes = useCallback(() => setAjustesDeEstoque([]), []);
+
+  // Outro usuário no mesmo navegador não herda o aviso de quem saiu.
+  useEffect(() => { if (!usuario) setAjustesDeEstoque([]); }, [usuario]);
+
   const recarregar = useCallback(async () => {
     if (!usuario) return setCarrinho(null);
     setCarregando(true);
     try {
-      const data = await api.verCarrinho();
-      setCarrinho(data);
+      receber(await api.verCarrinho());
     } finally {
       setCarregando(false);
     }
-  }, [usuario]);
+  }, [usuario, receber]);
 
   const adicionar = useCallback(async (instrumentoId, quantidade = 1) => {
     const data = await api.adicionarAoCarrinho(instrumentoId, quantidade);
@@ -69,6 +101,8 @@ export function CartProvider({ children }) {
         restaurarRetirado,
         descartarRetirado,
         descartarRetirados,
+        ajustesDeEstoque,
+        dispensarAjustes,
         totalItens,
       }}
     >

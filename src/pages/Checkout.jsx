@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { CheckCircle2, CreditCard, MapPin, Plus, Tag, Trash2, X } from "lucide-react";
 import { api } from "../api/client";
 import { useCart } from "../context/CartContext";
+import AvisoAjusteEstoque from "../components/AvisoAjusteEstoque";
 import { formatarBRL } from "../components/ProdutoCard";
 import { somenteDigitos } from "../utils/formatos";
 
@@ -17,7 +18,7 @@ function rotularStatus(status) {
 }
 
 export default function Checkout() {
-  const { carrinho, recarregar } = useCart();
+  const { carrinho, recarregar, ajustesDeEstoque, dispensarAjustes } = useCart();
   const navigate = useNavigate();
 
   const [enderecos, setEnderecos] = useState([]);
@@ -63,15 +64,20 @@ export default function Checkout() {
     api.listarBandeiras().then(setBandeiras);
   }, [recarregar]);
 
-  // Sempre que o endereço muda, busca o frete real pra esse destino.
+  // Sempre que o endereço muda, busca o frete real pra esse destino. E
+  // também quando a quantidade de peças muda: o frete depende dela
+  // (RF0034), e pela RN0032 o carrinho pode ser ajustado ao estoque com
+  // a tela aberta.
+  const pecasNoCarrinho = carrinho?.itens?.reduce((acc, i) => acc + i.quantidade, 0) ?? 0;
+
   useEffect(() => {
-    if (!enderecoId) return;
+    if (!enderecoId || pecasNoCarrinho === 0) return;
     setCarregandoFrete(true);
     api.preverFrete(enderecoId)
       .then(setPrevisaoFrete)
       .catch(() => setPrevisaoFrete(null))
       .finally(() => setCarregandoFrete(false));
-  }, [enderecoId]);
+  }, [enderecoId, pecasNoCarrinho]);
 
   const totalPedido = previsaoFrete?.valorTotalComFrete ?? (carrinho?.valorTotal || 0);
   const totalPagamentos = pagamentos.reduce((acc, p) => acc + Number(p.valor || 0), 0);
@@ -186,6 +192,11 @@ export default function Checkout() {
       setPedidoCriado(pedido);
     } catch (e) {
       setErro(e.message);
+      // RN0032 — se a recusa foi por mudança de estoque, o backend já
+      // ajustou o carrinho; recarregar traz a quantidade e o total novos
+      // para a tela. Em qualquer outra recusa o carrinho não mudou, e a
+      // releitura é inofensiva.
+      recarregar();
     } finally {
       setEnviando(false);
     }
@@ -222,8 +233,12 @@ export default function Checkout() {
    * é recusada no servidor; esta terceira guarda cobre o caso de quem
    * chegou aqui por URL ou tinha a tela aberta quando o prazo venceu.
    * Vem antes do carrinho vazio: vencido o prazo, os itens saem do carrinho.
+   *
+   * Exige item retirado de verdade: carrinho esvaziado pela RN0032 (o
+   * estoque zerou tudo) também chega com podeComprar = false, e ali a
+   * explicação certa é a do aviso de estoque, não a do prazo.
    */
-  if (carrinho?.podeComprar === false) {
+  if (carrinho?.podeComprar === false && carrinho.itensRetirados?.length > 0) {
     return (
       <div className="container container-medio">
         <div className="card card-pad estado-vazio" data-testid="checkout-bloqueado">
@@ -240,6 +255,11 @@ export default function Checkout() {
   if (!carrinho || carrinho.itens.length === 0) {
     return (
       <div className="container container-medio">
+        {/* RN0032 — se a finalização foi recusada porque o estoque zerou
+            todos os itens, o carrinho chega vazio aqui: a mensagem e o
+            aviso explicam o que aconteceu. */}
+        {erro && <div className="erro-form" data-testid="erro-checkout">{erro}</div>}
+        <AvisoAjusteEstoque ajustes={ajustesDeEstoque} aoDispensar={dispensarAjustes} />
         <div className="card card-pad estado-vazio">
           <p>Seu carrinho está vazio.</p>
           <Link to="/catalogo" className="btn btn-primario">Ver catálogo</Link>
@@ -253,6 +273,9 @@ export default function Checkout() {
       <div className="pagina-titulo"><h1>Finalizar compra</h1></div>
 
       {erro && <div className="erro-form" data-testid="erro-checkout">{erro}</div>}
+
+      {/* RN0032 — o estoque mudou e o carrinho foi ajustado. */}
+      <AvisoAjusteEstoque ajustes={ajustesDeEstoque} aoDispensar={dispensarAjustes} />
 
       <div className="checkout-layout">
         {/* A numeração 1-2-3 vem de um contador CSS (ver .passo no index.css),
