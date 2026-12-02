@@ -456,7 +456,7 @@ main { flex: 1; padding: 2.5rem var(--recuo-lateral) 4rem; }   /* faixa aplica o
 .status-PAGAMENTO_REALIZADO, .status-APROVADA { background: var(--cor-sucesso-bg); color: var(--cor-sucesso); }
 .status-EM_TRANSITO, .status-EM_TRANSPORTE { background: var(--cor-info-bg); color: var(--cor-info); }
 .status-ENTREGUE { background: var(--cor-sucesso-bg); color: var(--cor-sucesso); }
-.status-REPROVADA, .status-CANCELADA { background: var(--cor-perigo-bg); color: var(--cor-perigo); }
+.status-REPROVADA, .status-CANCELADA, .status-TROCA_NEGADA { background: var(--cor-perigo-bg); color: var(--cor-perigo); }
 .status-EM_TROCA, .status-TROCA_AUTORIZADA { background: #f0e7fb; color: #6b3a91; }
 
 .linha-carrinho { display: flex; align-items: center; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--cor-borda); }

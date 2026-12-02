@@ -228,11 +228,12 @@ function GerenciarPedidos() {
 /*
  * Fila de trocas do administrador (RF0043, RF0042, RF0044, RF0045).
  *
- * Duas ações, não quatro: o ciclo do DRS é EM_TROCA → TROCA_AUTORIZADA →
- * TROCADO. O protótipo tinha "aceitar/negar", "confirmar recebimento" e
- * "processar troca" sobre seis estados inventados — a RF0042 só descreve
- * o caminho da autorização, e a emissão do cupom (RF0045) acontece dentro
- * da confirmação de recebimento, não num passo à parte.
+ * O ciclo do DRS é EM_TROCA → TROCA_AUTORIZADA → TROCADO, e a emissão do
+ * cupom (RF0045) acontece dentro da confirmação de recebimento, não num
+ * passo à parte. A saída EM_TROCA → TROCA_NEGADA é extensão da RF0042,
+ * pedida no roteiro da entrega final ("aprovar ou negar"): exige motivo,
+ * que é digitado num campo da própria tela pelo mesmo motivo dos botões
+ * de estoque abaixo — window.prompt bloquearia o Selenium.
  *
  * A decisão sobre o estoque (RF0044) vira dois botões em vez de um
  * window.confirm: o diálogo do navegador bloqueia o driver do Selenium, e
@@ -244,13 +245,31 @@ const ROTULOS_STATUS_TROCA = {
   EM_TROCA: "Aguardando autorização",
   TROCA_AUTORIZADA: "Autorizada — aguardando chegada dos itens",
   TROCADO: "Concluída",
+  TROCA_NEGADA: "Negada — cliente notificado com o motivo",
 };
+
+// Mesmo limite do NegarTrocaRequest e da coluna motivo_negativa (V19).
+const TAMANHO_MAXIMO_MOTIVO = 180;
 
 function GerenciarTrocas() {
   const [trocas, setTrocas] = useState([]);
   const [filtroStatus, setFiltroStatus] = useState("");
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
+  // Uma negativa aberta por vez: guarda o id da troca e o texto digitado.
+  const [negando, setNegando] = useState(null);
+  const [motivo, setMotivo] = useState("");
+
+  function abrirNegativa(id) {
+    setNegando(id);
+    setMotivo("");
+    setErro(""); setMensagem("");
+  }
+
+  function fecharNegativa() {
+    setNegando(null);
+    setMotivo("");
+  }
 
   function carregar() {
     api.listarTrocasAdmin(filtroStatus || undefined)
@@ -265,6 +284,7 @@ function GerenciarTrocas() {
     try {
       await acao();
       setMensagem(textoDeSucesso);
+      fecharNegativa();
       carregar();
     } catch (e) {
       setErro(e.message);
@@ -336,16 +356,32 @@ function GerenciarTrocas() {
                 </p>
               )}
 
+              {/* Extensão da RF0042 — negada, mostra o motivo enviado ao cliente. */}
+              {t.status === "TROCA_NEGADA" && t.motivoNegativa && (
+                <p style={{ fontSize: "0.84rem", marginTop: ".5rem" }} data-testid="troca-admin-motivo">
+                  Motivo da negativa: {t.motivoNegativa}
+                </p>
+              )}
+
               <div style={{ display: "flex", gap: ".5rem", marginTop: ".75rem", flexWrap: "wrap" }}>
                 {/* RF0042 — autorizar gera a notificação da RN0046. */}
-                {t.status === "EM_TROCA" && (
-                  <button
-                    className="btn btn-primario btn-sm"
-                    data-testid="btn-autorizar-troca"
-                    onClick={() => executar(() => api.autorizarTroca(t.id), `Troca ${t.numero} autorizada. O cliente foi notificado.`)}
-                  >
-                    Autorizar troca
-                  </button>
+                {t.status === "EM_TROCA" && negando !== t.id && (
+                  <>
+                    <button
+                      className="btn btn-primario btn-sm"
+                      data-testid="btn-autorizar-troca"
+                      onClick={() => executar(() => api.autorizarTroca(t.id), `Troca ${t.numero} autorizada. O cliente foi notificado.`)}
+                    >
+                      Autorizar troca
+                    </button>
+                    <button
+                      className="btn btn-perigo btn-sm"
+                      data-testid="btn-negar-troca"
+                      onClick={() => abrirNegativa(t.id)}
+                    >
+                      Negar troca
+                    </button>
+                  </>
                 )}
 
                 {/* RF0044 — recebimento dos itens, com a decisão sobre o estoque. */}
@@ -374,6 +410,57 @@ function GerenciarTrocas() {
                   </>
                 )}
               </div>
+
+              {/* Extensão da RF0042 — o motivo é obrigatório. O botão fica
+                  desabilitado com o campo vazio, e o backend recusa do
+                  mesmo jeito (400) se alguém chamar a API direto. */}
+              {t.status === "EM_TROCA" && negando === t.id && (
+                <form
+                  className="campo"
+                  style={{ marginTop: ".75rem" }}
+                  data-testid="form-negar-troca"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    executar(
+                      () => api.negarTroca(t.id, motivo.trim()),
+                      `Troca ${t.numero} negada. O cliente foi notificado com o motivo.`,
+                    );
+                  }}
+                >
+                  <label htmlFor={`motivo-negativa-${t.id}`}>Motivo da negativa</label>
+                  <textarea
+                    id={`motivo-negativa-${t.id}`}
+                    rows={3}
+                    maxLength={TAMANHO_MAXIMO_MOTIVO}
+                    value={motivo}
+                    onChange={(e) => setMotivo(e.target.value)}
+                    placeholder="Ex.: produto com sinais de uso, fora das condições de troca."
+                    data-testid="input-motivo-negativa"
+                    autoFocus
+                  />
+                  <small style={{ color: "var(--cor-texto-suave)" }}>
+                    {motivo.length}/{TAMANHO_MAXIMO_MOTIVO} caracteres
+                  </small>
+                  <div style={{ display: "flex", gap: ".5rem", marginTop: ".5rem", flexWrap: "wrap" }}>
+                    <button
+                      type="submit"
+                      className="btn btn-perigo btn-sm"
+                      data-testid="btn-confirmar-negativa"
+                      disabled={motivo.trim().length === 0}
+                    >
+                      Confirmar negativa
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secundario btn-sm"
+                      data-testid="btn-cancelar-negativa"
+                      onClick={fecharNegativa}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           ))}
         </div>

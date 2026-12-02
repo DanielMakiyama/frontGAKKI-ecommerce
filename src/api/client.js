@@ -71,6 +71,7 @@ const PRONTOS = [
   "minhasTrocas",
   "listarTrocasAdmin",
   "autorizarTroca",
+  "negarTroca",
   "confirmarRecebimentoTroca",
   // Notificações (RN0046)
   "minhasNotificacoes",
@@ -109,8 +110,7 @@ const PRONTOS = [
 //
 // Fora daqui porque o DRS não os prevê, e não por falta de tempo:
 // cancelarPedido e confirmarRecebimentoPedido (quem move o pedido é o
-// administrador, RF0039 e RF0040), negarTroca (a RF0042 só descreve o
-// caminho da autorização) e informarEnvioTroca / processarTroca (etapas
+// administrador, RF0039 e RF0040) e informarEnvioTroca / processarTroca (etapas
 // que o protótipo inventou e que o ciclo de três estados do DRS não
 // tem). As telas que os chamavam foram ajustadas; os nomes continuam no
 // mock para não quebrar nada que tenha ficado para trás.
@@ -285,6 +285,11 @@ const apiReal = {
     request(`/trocas/administracao${status ? `?status=${status}` : ""}`, { auth: true })
       .then((pagina) => pagina.content ?? []),
   autorizarTroca: (id) => request(`/trocas/${id}/autorizar`, { method: "POST", auth: true }),
+  // Extensão da RF0042 — a negativa leva o motivo, que o cliente recebe
+  // na notificação. Saiu da lista "fora daqui" porque o roteiro da
+  // entrega final pede que o sistema permita aprovar ou negar a troca.
+  negarTroca: (id, motivo) =>
+    request(`/trocas/${id}/negar`, { method: "POST", body: { motivo }, auth: true }),
   // RF0044 e RF0045 — o recebimento carrega a decisão sobre o estoque, e
   // é nele que o cupom de troca é emitido.
   confirmarRecebimentoTroca: (id, retornaEstoque) =>

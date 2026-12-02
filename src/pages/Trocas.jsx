@@ -5,22 +5,22 @@ import { api } from "../api/client";
 /*
  * Minhas trocas (RF0041 a RF0045, RN0046).
  *
- * Os três estados são os do DRS. O protótipo trabalhava com seis
+ * Três estados são os do DRS. O protótipo trabalhava com seis
  * (TROCA_SOLICITADA, TROCA_ACEITA, TROCA_NEGADA, ITEM_ENVIADO,
  * ITEM_RECEBIDO, TROCA_PROCESSADA) e com um botão de "informar envio" —
  * etapas que o DRS não descreve. Vale a mesma decisão tomada no status
  * do pedido: a especificação é a fonte, e a tela se ajusta a ela.
  *
- * Não há estado de recusa: a RF0042 só descreve o caminho da
- * autorização. A lacuna está registrada na seção 16.2 da Especificação
- * de Caso de Uso — inventar aqui uma tela de "troca negada" seria criar
- * requisito.
+ * O quarto, TROCA_NEGADA, é extensão da RF0042: o roteiro da entrega
+ * final pede que o sistema permita aprovar ou negar a troca. A negativa
+ * chega com o motivo, aqui no cartão e também na notificação.
  */
 
 const ROTULOS_STATUS = {
   EM_TROCA: "Solicitada — aguardando autorização da loja",
   TROCA_AUTORIZADA: "Autorizada — envie os itens de volta para a loja",
   TROCADO: "Concluída — cupom de troca disponível",
+  TROCA_NEGADA: "Negada pela loja — você pode solicitar a troca novamente pelo pedido",
 };
 
 const formatarBRL = (valor) =>
@@ -61,7 +61,8 @@ export default function Trocas() {
 
       {erro && <div className="erro-form">{erro}</div>}
 
-      {/* RN0046 — a notificação gerada quando a loja autoriza a troca. */}
+      {/* RN0046 — notificações da loja: autorização e, na extensão da
+          RF0042, a negativa com o motivo. */}
       {notificacoes.length > 0 && (
         <section className="card card-pad" style={{ marginBottom: "1.25rem" }} data-testid="notificacoes" aria-label="Notificações">
           <h2 className="titulo-com-icone" style={{ fontSize: "1rem", margin: "0 0 .6rem" }}>
@@ -115,6 +116,13 @@ export default function Trocas() {
                 <span>Valor da troca</span>
                 <span data-testid="troca-valor">{formatarBRL(t.valor)}</span>
               </div>
+
+              {/* Extensão da RF0042 — o motivo informado pela loja. */}
+              {t.status === "TROCA_NEGADA" && t.motivoNegativa && (
+                <p style={{ fontSize: "0.88rem", marginTop: ".6rem" }} data-testid="troca-motivo-negativa">
+                  <strong>Motivo:</strong> {t.motivoNegativa}
+                </p>
+              )}
 
               {/* RF0045 — o cupom existe só depois do recebimento confirmado. */}
               {t.cupomGerado && (
