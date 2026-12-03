@@ -87,13 +87,16 @@ const PRONTOS = [
   "mensagensDaConversa",
   "enviarMensagemChat",
   "avaliarResposta",
+  // Controle de estoque (RF0051, RF0052)
+  "registrarEntradaEstoque",
 ];
 
 // Ainda no mock, de propósito:
 //
 // listarFabricantes — não há endpoint nesta fatia. O catálogo usa a lista
 //   só para montar os filtros, e já trata a falha com catch silencioso.
-// estoque e IA — fases futuras.
+// cadastrarInstrumento — o cadastro de instrumento (RF0011 a RF0016) não
+//   foi implementado; a aba "Produto" do admin continua no protótipo.
 //
 // listarCategorias saiu desta lista com a RF0055 (GET /categorias). Além
 // da análise de vendas, ela alimenta a Home e o filtro do Catálogo, que
@@ -297,7 +300,7 @@ const apiReal = {
 
   // Admin — catálogo e estoque
   cadastrarInstrumento: (payload) => request("/instrumentos", { method: "POST", body: payload, auth: true }),
-  registrarEntradaEstoque: (payload) => request("/estoque/entrada", { method: "POST", body: payload, auth: true }),
+  registrarEntradaEstoque: (payload) => request("/estoque/entradas", { method: "POST", body: payload, auth: true }),
   // RF0055 — datas em AAAA-MM-DD (o valor do <input type="date">) e uma
   // `categorias=` por categoria marcada, que o Spring junta numa lista.
   historicoVendas: (inicio, fim, categorias) => {

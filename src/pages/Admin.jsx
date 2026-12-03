@@ -757,40 +757,123 @@ function FormularioProduto() {
   );
 }
 
+/*
+ * Controle de estoque — entrada de lote (RF0051) e valor de venda
+ * recalculado (RF0052, RN0051).
+ *
+ * O instrumento é escolhido numa lista, e não digitado por ID: o
+ * protótipo pedia o número, que o administrador não tem como saber.
+ * Quem valida as regras (RN0050, RN0061, RN0062, RNF0064) é o backend;
+ * os atributos dos campos só poupam a ida ao servidor no caso óbvio.
+ */
+const formatarMoeda = (valor) => Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+const hojeLocal = () => {
+  const agora = new Date();
+  return new Date(agora.getTime() - agora.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+
+const ENTRADA_VAZIA = () => ({ instrumentoId: "", quantidade: "", valorCusto: "", fornecedor: "", dataEntrada: hojeLocal() });
+
 function FormularioEstoque() {
-  const [form, setForm] = useState({ instrumentoId: "", quantidade: "", valorCusto: "", fornecedor: "", dataEntrada: "" });
-  const [mensagem, setMensagem] = useState("");
+  const [instrumentos, setInstrumentos] = useState([]);
+  const [form, setForm] = useState(ENTRADA_VAZIA);
+  const [resultado, setResultado] = useState(null);
   const [erro, setErro] = useState("");
+
+  function carregarInstrumentos() {
+    api.listarInstrumentos({ size: 100, sort: "nome" })
+      .then((pagina) => setInstrumentos(pagina.content ?? []))
+      .catch((e) => setErro(e.message));
+  }
+
+  useEffect(carregarInstrumentos, []);
+
+  const escolhido = instrumentos.find((i) => String(i.id) === String(form.instrumentoId));
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setErro(""); setMensagem("");
+    setErro(""); setResultado(null);
     try {
-      await api.registrarEntradaEstoque({
-        ...form,
+      const entrada = await api.registrarEntradaEstoque({
         instrumentoId: Number(form.instrumentoId),
         quantidade: Number(form.quantidade),
         valorCusto: Number(form.valorCusto),
+        fornecedor: form.fornecedor,
+        dataEntrada: form.dataEntrada,
       });
-      setMensagem("Entrada registrada! Preço de venda recalculado automaticamente.");
-      setForm({ instrumentoId: "", quantidade: "", valorCusto: "", fornecedor: "", dataEntrada: "" });
+      setResultado(entrada);
+      setForm(ENTRADA_VAZIA());
+      carregarInstrumentos();
     } catch (e) {
       setErro(e.message);
     }
   }
 
   return (
-    <form className="card card-pad" onSubmit={handleSubmit} style={{ maxWidth: 480 }}>
-      <h3>Entrada de estoque</h3>
-      {erro && <div className="erro-form">{erro}</div>}
-      {mensagem && <p style={{ color: "var(--cor-sucesso)" }}>{mensagem}</p>}
-      <div className="campo"><label>ID do instrumento</label><input required type="number" value={form.instrumentoId} onChange={(e) => setForm({ ...form, instrumentoId: e.target.value })} /></div>
-      <div className="campo"><label>Quantidade</label><input required type="number" min={1} value={form.quantidade} onChange={(e) => setForm({ ...form, quantidade: e.target.value })} /></div>
-      <div className="campo"><label>Valor de custo (unitário)</label><input required type="number" step="0.01" value={form.valorCusto} onChange={(e) => setForm({ ...form, valorCusto: e.target.value })} /></div>
-      <div className="campo"><label>Fornecedor</label><input required value={form.fornecedor} onChange={(e) => setForm({ ...form, fornecedor: e.target.value })} /></div>
-      <div className="campo"><label>Data de entrada</label><input required type="date" value={form.dataEntrada} onChange={(e) => setForm({ ...form, dataEntrada: e.target.value })} /></div>
-      <button className="btn btn-primario">Registrar entrada</button>
-    </form>
+    <div style={{ display: "grid", gap: "1rem", maxWidth: 560 }}>
+      <form className="card card-pad" onSubmit={handleSubmit} data-testid="form-entrada-estoque">
+        <h3>Entrada de estoque</h3>
+        <p style={{ fontSize: "0.85rem", color: "var(--cor-texto-suave)", marginBottom: ".75rem" }}>
+          O valor de venda é recalculado a cada entrada: maior custo já registrado do instrumento
+          mais a margem do grupo de precificação dele.
+        </p>
+        {erro && <div className="erro-form" data-testid="erro-estoque">{erro}</div>}
+
+        <div className="campo">
+          <label htmlFor="estoque-instrumento">Instrumento</label>
+          <select id="estoque-instrumento" required data-testid="estoque-instrumento"
+            value={form.instrumentoId} onChange={(e) => setForm({ ...form, instrumentoId: e.target.value })}>
+            <option value="">Selecione…</option>
+            {instrumentos.map((i) => (
+              <option key={i.id} value={i.id} data-codigo={i.codigo}>{i.codigo} — {i.nome}</option>
+            ))}
+          </select>
+          {escolhido && (
+            <small style={{ color: "var(--cor-texto-suave)" }} data-testid="estoque-situacao-atual">
+              Hoje: {escolhido.quantidadeEstoque} em estoque, vendido a {formatarMoeda(escolhido.valorVenda)}
+            </small>
+          )}
+        </div>
+        <div className="campo">
+          <label htmlFor="estoque-quantidade">Quantidade</label>
+          <input id="estoque-quantidade" required type="number" min={1} step={1} data-testid="estoque-quantidade"
+            value={form.quantidade} onChange={(e) => setForm({ ...form, quantidade: e.target.value })} />
+        </div>
+        <div className="campo">
+          <label htmlFor="estoque-custo">Valor de custo (unitário)</label>
+          <input id="estoque-custo" required type="number" min="0.01" step="0.01" data-testid="estoque-custo"
+            value={form.valorCusto} onChange={(e) => setForm({ ...form, valorCusto: e.target.value })} />
+        </div>
+        <div className="campo">
+          <label htmlFor="estoque-fornecedor">Fornecedor</label>
+          <input id="estoque-fornecedor" required maxLength={120} data-testid="estoque-fornecedor"
+            value={form.fornecedor} onChange={(e) => setForm({ ...form, fornecedor: e.target.value })} />
+        </div>
+        <div className="campo">
+          <label htmlFor="estoque-data">Data de entrada</label>
+          <input id="estoque-data" required type="date" max={hojeLocal()} data-testid="estoque-data"
+            value={form.dataEntrada} onChange={(e) => setForm({ ...form, dataEntrada: e.target.value })} />
+        </div>
+        <button className="btn btn-primario" data-testid="btn-registrar-entrada">Registrar entrada</button>
+      </form>
+
+      {resultado && (
+        <div className="card card-pad" data-testid="resultado-entrada"
+          data-quantidade-estoque={resultado.quantidadeEstoque} data-valor-venda={resultado.valorVenda}>
+          <h3>Entrada registrada</h3>
+          <p style={{ fontSize: "0.9rem" }}>
+            {resultado.quantidade} × {resultado.nomeInstrumento} ({resultado.codigoInstrumento}), custo{" "}
+            {formatarMoeda(resultado.valorCusto)}, fornecedor {resultado.fornecedor}.
+          </p>
+          <p style={{ fontSize: "0.9rem" }}>
+            Estoque agora: <strong>{resultado.quantidadeEstoque}</strong>. Valor de venda:{" "}
+            <strong>{formatarMoeda(resultado.valorVenda)}</strong> (maior custo{" "}
+            {formatarMoeda(resultado.maiorCusto)} + {Number(resultado.margemPercentual)}% do grupo).
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -825,8 +908,8 @@ function AnaliseVendas() {
   }
 
   // Cada consulta vai ao backend de novo, sem guardar resultado: uma
-  // compra que acabou de passar a ENTREGUE precisa aparecer na consulta
-  // seguinte (cenário 6 do roteiro).
+  // compra que acabou de ser aprovada precisa aparecer na consulta
+  // seguinte (cenário 6 da RF0055AnaliseVendasTest).
   async function consultar() {
     setErro(""); setResultado(null); setConsultando(true);
     try {
@@ -843,8 +926,9 @@ function AnaliseVendas() {
     <div className="card card-pad">
       <h3>Histórico de vendas por categoria</h3>
       <p style={{ color: "var(--cor-texto-suave)", fontSize: ".88rem", margin: ".25rem 0 1rem" }}>
-        Total vendido por mês, em reais, considerando apenas as compras com status ENTREGUE.
-        O mês é o da data da compra.
+        Total vendido por mês, em reais, considerando as compras APROVADA, EM TRANSPORTE e ENTREGUE
+        (RN0074); compras reprovadas não entram.
+        O mês é o da data da compra, e o período vai de 1 a 24 meses.
       </p>
       {erro && <div className="erro-form" data-testid="erro-analise">{erro}</div>}
       <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "flex-end" }}>
