@@ -25,12 +25,40 @@ const CORES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300",
 // cinza, e a legenda e a tabela é que dizem quem é quem.
 const COR_EXCEDENTE = "#8a8178";
 
+// RNF0044 — formato monetário brasileiro completo, também no eixo
+// vertical ("R$ 20.000,00", como no exemplo do DRS). A escala é a do
+// Recharts: os rótulos acompanham o maior valor do período consultado.
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-// Eixo vertical compacto ("R$ 2,8 mil"), para os rótulos não comerem a
-// largura do gráfico. O valor exato está no tooltip e na tabela.
-const moedaCompacta = new Intl.NumberFormat("pt-BR", {
-  style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1,
-});
+
+/*
+ * RF0058 — exporta os dados do gráfico (período, categoria e valor) como
+ * planilha CSV, que o Excel e o LibreOffice abrem direto.
+ *
+ * Separador ";" e vírgula decimal porque é o que o Excel em português
+ * espera; o BOM no início faz ele ler os acentos como UTF-8. O arquivo é
+ * gerado no navegador a partir dos mesmos dados que desenham o gráfico:
+ * não há segunda consulta, então a planilha nunca diverge da tela.
+ */
+function exportarPlanilha(dados) {
+  const decimal = (valor) => Number(valor).toFixed(2).replace(".", ",");
+  const aspas = (texto) => `"${String(texto).replaceAll('"', '""')}"`;
+  const linhas = [
+    "Período (mês/ano);Categoria;Valor de venda (R$)",
+    ...dados.map((d) => [d.mesAno, aspas(d.categoria), decimal(d.totalVendas)].join(";")),
+  ];
+
+  const arquivo = new Blob(["\uFEFF" + linhas.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const endereco = URL.createObjectURL(arquivo);
+  const link = document.createElement("a");
+  const primeiro = dados[0]?.mesAno.replace("/", "-");
+  const ultimo = dados.at(-1)?.mesAno.replace("/", "-");
+  link.href = endereco;
+  link.download = `historico-vendas_${primeiro}_a_${ultimo}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(endereco);
+}
 
 /*
  * A cor segue a categoria, e não a posição dela no resultado: "Pedais" é
@@ -79,9 +107,20 @@ export default function GraficoHistoricoVendas({ dados, categorias }) {
 
   return (
     <div style={{ marginTop: "1.5rem" }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: ".5rem" }}>
+        <button
+          type="button"
+          className="btn btn-secundario btn-sm"
+          data-testid="btn-exportar-planilha"
+          onClick={() => exportarPlanilha(dados)}
+        >
+          Exportar planilha
+        </button>
+      </div>
+
       {semVendas && (
         <p data-testid="analise-sem-vendas" style={{ color: "var(--cor-texto-suave)", marginBottom: ".75rem" }}>
-          Nenhuma compra entregue nas categorias escolhidas neste período.
+          Nenhuma venda aprovada, em transporte ou entregue nas categorias escolhidas neste período.
         </p>
       )}
 
@@ -105,16 +144,18 @@ export default function GraficoHistoricoVendas({ dados, categorias }) {
               interval="preserveStartEnd"
             />
             <YAxis
-              tickFormatter={(v) => moedaCompacta.format(v)}
+              tickFormatter={(v) => moeda.format(v)}
               tickLine={false}
               axisLine={false}
               tick={{ fill: "var(--cor-texto-suave)", fontSize: 12 }}
-              width={84}
+              // Largura para "R$ 100.000,00" caber sem cortar.
+              width={112}
               domain={[0, "auto"]}
             />
             <Tooltip content={<DicaDoMes />} cursor={{ stroke: "var(--cor-texto-fraco)", strokeWidth: 1 }} />
+            {/* RNF0045 — legenda na parte inferior do gráfico. */}
             <Legend
-              verticalAlign="top"
+              verticalAlign="bottom"
               height={36}
               formatter={(nome) => <span style={{ color: "var(--cor-texto)" }}>{nome}</span>}
             />
@@ -146,7 +187,7 @@ export default function GraficoHistoricoVendas({ dados, categorias }) {
       <div style={{ overflowX: "auto", marginTop: "1rem" }}>
         <table className="tabela-simples" data-testid="tabela-historico-vendas">
           <caption style={{ textAlign: "left", color: "var(--cor-texto-suave)", fontSize: ".85rem", padding: ".25rem 0 .5rem" }}>
-            Total vendido por mês, em reais (somente compras entregues)
+            Total vendido por mês, em reais (compras aprovadas, em transporte e entregues)
           </caption>
           <thead>
             <tr>

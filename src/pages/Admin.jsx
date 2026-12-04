@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { somenteDigitos } from "../utils/formatos";
+import GerenciarInstrumentos from "../components/GerenciarInstrumentos";
 
 // Carregado só na primeira consulta da análise: o Recharts pesa mais de
 // 300 kB, e quem visita a loja nunca vê este gráfico. Assim ele fica num
@@ -14,7 +15,7 @@ export default function Admin() {
     ["pedidos", "Pedidos"],
     ["trocas", "Trocas"],
     ["clientes", "Clientes"],
-    ["produto", "Cadastrar instrumento"],
+    ["instrumentos", "Instrumentos"],
     ["estoque", "Entrada de estoque"],
     ["analise", "Análise de vendas"],
   ];
@@ -42,7 +43,7 @@ export default function Admin() {
       {aba === "pedidos" && <GerenciarPedidos />}
       {aba === "trocas" && <GerenciarTrocas />}
       {aba === "clientes" && <GerenciarClientes />}
-      {aba === "produto" && <FormularioProduto />}
+      {aba === "instrumentos" && <GerenciarInstrumentos />}
       {aba === "estoque" && <FormularioEstoque />}
       {aba === "analise" && <AnaliseVendas />}
     </div>
@@ -630,16 +631,28 @@ function GerenciarClientes() {
       </p>
 
       <table className="tabela-simples card card-pad">
-        <thead><tr><th>Código</th><th>Nome</th><th>E-mail</th><th>Status</th><th></th></tr></thead>
+        <thead>
+          <tr>
+            <th>Código</th><th>Nome</th><th>E-mail</th>
+            <th title="RN0027 — posição pelo total gasto em compras efetivadas">Ranking</th>
+            <th>Total gasto</th><th>Status</th><th></th>
+          </tr>
+        </thead>
         <tbody>
           {clientes.map((c) => (
             // data-codigo além do id: o teste da RF0024 conhece os
             // clientes do seed pelo código (CLI-0002), não pelo id, que
             // depende da ordem em que o banco foi populado.
-            <tr key={c.id} data-cliente={c.id} data-codigo={c.codigo}>
+            <tr key={c.id} data-cliente={c.id} data-codigo={c.codigo} data-ranking={c.ranking ?? ""}>
               <td>{c.codigo}</td>
               <td>{c.nome}</td>
               <td>{c.email}</td>
+              {/* RN0027 — sem compra efetivada, o cliente ainda não entra no ranking. */}
+              <td data-testid="ranking-cliente">{c.ranking ? `${c.ranking}º` : "—"}</td>
+              <td data-testid="total-gasto-cliente">
+                {Number(c.totalGasto ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                {c.compras > 0 && <small style={{ color: "var(--cor-texto-suave)" }}> ({c.compras} {c.compras === 1 ? "compra" : "compras"})</small>}
+              </td>
               <td>
                 <span
                   data-status={c.ativo ? "ativo" : "inativo"}
@@ -665,97 +678,10 @@ function GerenciarClientes() {
   );
 }
 
-// --------------------------- PRODUTO / ESTOQUE / ANÁLISE ---------------------------
-
-function FormularioProduto() {
-  const [categorias, setCategorias] = useState([]);
-  const [fabricantes, setFabricantes] = useState([]);
-  const [grupos, setGrupos] = useState([]);
-  const [form, setForm] = useState({
-    nome: "", descricao: "", fabricanteId: "", grupoPrecificacaoId: "", categoriaIds: [],
-    anoFabricacao: "", isbnOuCodigoBarras: "", pesoKg: "",
-  });
-  const [mensagem, setMensagem] = useState("");
-  const [erro, setErro] = useState("");
-
-  useEffect(() => {
-    api.listarCategorias().then(setCategorias);
-    api.listarFabricantes().then(setFabricantes);
-  }, []);
-
-  function toggleCategoria(id) {
-    setForm((f) => ({
-      ...f,
-      categoriaIds: f.categoriaIds.includes(id) ? f.categoriaIds.filter((c) => c !== id) : [...f.categoriaIds, id],
-    }));
-  }
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setErro(""); setMensagem("");
-    try {
-      await api.cadastrarInstrumento({
-        ...form,
-        fabricanteId: Number(form.fabricanteId),
-        grupoPrecificacaoId: Number(form.grupoPrecificacaoId),
-        anoFabricacao: form.anoFabricacao ? Number(form.anoFabricacao) : null,
-        pesoKg: form.pesoKg ? Number(form.pesoKg) : null,
-      });
-      setMensagem("Instrumento cadastrado! Registre uma entrada de estoque para definir o preço de venda.");
-      setForm({ nome: "", descricao: "", fabricanteId: "", grupoPrecificacaoId: "", categoriaIds: [], anoFabricacao: "", isbnOuCodigoBarras: "", pesoKg: "" });
-    } catch (e) {
-      setErro(e.message);
-    }
-  }
-
-  return (
-    <form className="card card-pad" onSubmit={handleSubmit} style={{ maxWidth: 620 }}>
-      <h3>Novo instrumento</h3>
-      {erro && <div className="erro-form">{erro}</div>}
-      {mensagem && <p style={{ color: "var(--cor-sucesso)" }}>{mensagem}</p>}
-
-      <div className="campo"><label>Nome</label><input required value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} /></div>
-      <div className="campo"><label>Descrição</label><textarea rows={3} value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} /></div>
-
-      <div style={{ display: "flex", gap: "0.75rem" }}>
-        <div className="campo" style={{ flex: 1 }}>
-          <label>Fabricante</label>
-          <select required value={form.fabricanteId} onChange={(e) => setForm({ ...form, fabricanteId: e.target.value })}>
-            <option value="">Selecione…</option>
-            {fabricantes.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
-          </select>
-        </div>
-        <div className="campo" style={{ flex: 1 }}>
-          <label>Grupo de precificação</label>
-          <select required value={form.grupoPrecificacaoId} onChange={(e) => setForm({ ...form, grupoPrecificacaoId: e.target.value })}>
-            <option value="">Selecione…</option>
-            {grupos.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
-          </select>
-        </div>
-      </div>
-
-      <div className="campo">
-        <label>Categorias</label>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: ".5rem" }}>
-          {categorias.map((c) => (
-            <label key={c.id} style={{ display: "flex", alignItems: "center", gap: ".3rem", fontWeight: 400 }}>
-              <input type="checkbox" checked={form.categoriaIds.includes(c.id)} onChange={() => toggleCategoria(c.id)} />
-              {c.nome}
-            </label>
-          ))}
-        </div>
-      </div>
-
-      <div style={{ display: "flex", gap: "0.75rem" }}>
-        <div className="campo" style={{ flex: 1 }}><label>Ano</label><input type="number" value={form.anoFabricacao} onChange={(e) => setForm({ ...form, anoFabricacao: e.target.value })} /></div>
-        <div className="campo" style={{ flex: 1 }}><label>Peso (kg)</label><input type="number" step="0.1" value={form.pesoKg} onChange={(e) => setForm({ ...form, pesoKg: e.target.value })} /></div>
-        <div className="campo" style={{ flex: 2 }}><label>Código de barras</label><input value={form.isbnOuCodigoBarras} onChange={(e) => setForm({ ...form, isbnOuCodigoBarras: e.target.value })} /></div>
-      </div>
-
-      <button className="btn btn-primario">Cadastrar</button>
-    </form>
-  );
-}
+// --------------------------- ESTOQUE / ANÁLISE ---------------------------
+//
+// A manutenção do catálogo (RF0011 a RF0016) fica em
+// components/GerenciarInstrumentos.jsx.
 
 /*
  * Controle de estoque — entrada de lote (RF0051) e valor de venda
@@ -782,7 +708,10 @@ function FormularioEstoque() {
   const [erro, setErro] = useState("");
 
   function carregarInstrumentos() {
-    api.listarInstrumentos({ size: 100, sort: "nome" })
+    // Consulta administrativa, e não a vitrine: o instrumento recém-
+    // cadastrado (RF0011) ainda tem valor zero e não aparece na loja, e é
+    // justamente ele que precisa da primeira entrada para ganhar preço.
+    api.listarInstrumentosAdmin({ size: 100, sort: "nome", ativo: true })
       .then((pagina) => setInstrumentos(pagina.content ?? []))
       .catch((e) => setErro(e.message));
   }

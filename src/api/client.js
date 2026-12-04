@@ -89,14 +89,22 @@ const PRONTOS = [
   "avaliarResposta",
   // Controle de estoque (RF0051, RF0052)
   "registrarEntradaEstoque",
+  // Manutenção do catálogo (RF0011 a RF0016, RN0014 a RN0017)
+  "listarFabricantes",
+  "listarGruposPrecificacao",
+  "listarInstrumentosAdmin",
+  "buscarInstrumentoAdmin",
+  "cadastrarInstrumento",
+  "alterarInstrumento",
+  "inativarInstrumento",
+  "ativarInstrumento",
+  "historicoStatusInstrumento",
+  "categoriasInativacao",
+  "categoriasAtivacao",
+  "executarInativacaoAutomatica",
 ];
 
 // Ainda no mock, de propósito:
-//
-// listarFabricantes — não há endpoint nesta fatia. O catálogo usa a lista
-//   só para montar os filtros, e já trata a falha com catch silencioso.
-// cadastrarInstrumento — o cadastro de instrumento (RF0011 a RF0016) não
-//   foi implementado; a aba "Produto" do admin continua no protótipo.
 //
 // listarCategorias saiu desta lista com a RF0055 (GET /categorias). Além
 // da análise de vendas, ela alimenta a Home e o filtro do Catálogo, que
@@ -104,12 +112,6 @@ const PRONTOS = [
 // do mock (Cordas, Sopros...). O filtro por categoria continua sem efeito
 // contra o backend, como antes: GET /instrumentos ainda não lê o
 // `categoriaId`.
-//
-// Efeito colateral no formulário "Cadastrar instrumento", que continua no
-// mock: as caixas mostram as categorias reais, mas o cadastro simulado
-// traduz os ids pela tabela do mock. Como esse cadastro não grava nada no
-// banco, o efeito fica restrito à tela simulada, e some quando o cadastro
-// de instrumento ganhar backend.
 //
 // Fora daqui porque o DRS não os prevê, e não por falta de tempo:
 // cancelarPedido e confirmarRecebimentoPedido (quem move o pedido é o
@@ -298,8 +300,34 @@ const apiReal = {
   confirmarRecebimentoTroca: (id, retornaEstoque) =>
     request(`/trocas/${id}/confirmar-recebimento`, { method: "POST", body: { retornaEstoque }, auth: true }),
 
-  // Admin — catálogo e estoque
+  // Admin — catálogo (RF0011 a RF0016)
+  //
+  // Os filtros vazios saem da URL: a RF0015 trata cada campo como
+  // opcional, e "fabricanteId=" vazio viraria erro de conversão no Spring.
+  listarInstrumentosAdmin: (params = {}) => {
+    const preenchidos = Object.entries(params).filter(([, v]) => v !== "" && v !== null && v !== undefined);
+    const qs = new URLSearchParams(preenchidos).toString();
+    return request(`/instrumentos/administracao?${qs}`, { auth: true });
+  },
+  buscarInstrumentoAdmin: (id) => request(`/instrumentos/administracao/${id}`, { auth: true }),
+  listarGruposPrecificacao: () => request("/grupos-precificacao", { auth: true }),
   cadastrarInstrumento: (payload) => request("/instrumentos", { method: "POST", body: payload, auth: true }),
+  // RN0014 — `payload.autorizacaoGerente` ({ email, senha }) só vai
+  // quando o preço fica abaixo da margem do grupo.
+  alterarInstrumento: (id, payload) => request(`/instrumentos/${id}`, { method: "PUT", body: payload, auth: true }),
+  // RN0015 e RN0017 — categoria e justificativa obrigatórias nos dois sentidos.
+  inativarInstrumento: (id, categoria, justificativa) =>
+    request(`/instrumentos/${id}/inativar`, { method: "PATCH", body: { categoria, justificativa }, auth: true }),
+  ativarInstrumento: (id, categoria, justificativa) =>
+    request(`/instrumentos/${id}/ativar`, { method: "PATCH", body: { categoria, justificativa }, auth: true }),
+  historicoStatusInstrumento: (id) => request(`/instrumentos/${id}/historico-status`, { auth: true }),
+  categoriasInativacao: () => request("/instrumentos/categorias-inativacao", { auth: true }),
+  categoriasAtivacao: () => request("/instrumentos/categorias-ativacao", { auth: true }),
+  // RF0013 — a mesma rotina que roda todo dia às 3h, sob demanda.
+  executarInativacaoAutomatica: () =>
+    request("/instrumentos/inativacao-automatica", { method: "POST", auth: true }),
+
+  // Admin — estoque
   registrarEntradaEstoque: (payload) => request("/estoque/entradas", { method: "POST", body: payload, auth: true }),
   // RF0055 — datas em AAAA-MM-DD (o valor do <input type="date">) e uma
   // `categorias=` por categoria marcada, que o Spring junta numa lista.
