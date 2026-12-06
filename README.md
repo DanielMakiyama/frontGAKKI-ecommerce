@@ -20,7 +20,16 @@ Abre em `http://localhost:5173`. Versões: Node.js 22 LTS (mínimo 20.19), npm 1
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:8080/api/v1` | endereço da API; opcional em desenvolvimento (modelo em `.env.example`) |
 
-Publicação: `npm run build` gera `dist/` (arquivos estáticos). Com Docker:
+## Publicação
+
+Na Vercel: **Add New → Project**, importe este repositório (preset **Vite**),
+crie a variável `VITE_API_URL=https://SEU-BACK.onrender.com/api/v1` e clique em
+**Deploy**. O arquivo `vercel.json` faz as rotas do React funcionarem ao
+recarregar a página. Depois, libere o endereço do site na variável
+`CORS_ALLOWED_ORIGINS` do backend. O passo a passo completo (banco, backend e
+frontend) está na seção 6 do README do backend.
+
+Alternativa: `npm run build` gera `dist/` (arquivos estáticos). Com Docker:
 
 ```
 docker build --build-arg VITE_API_URL=https://seu-servidor/api/v1 -t gakki-front .
