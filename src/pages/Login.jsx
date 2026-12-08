@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LayoutDashboard, User } from "lucide-react";
 import { api } from "../api/client";
@@ -7,9 +7,11 @@ import { useAuth } from "../context/AuthContext";
 /**
  * Contas de demonstração.
  *
- * O formulário de e-mail e senha foi removido de propósito: em
- * apresentação, digitar credencial só gera erro de digitação e tempo
- * perdido. Aqui o acesso é um clique por perfil.
+ * Os perfis abaixo são um clique, para apresentação: digitar credencial
+ * em demonstração só gera erro de digitação e tempo perdido. Quem criou
+ * conta própria entra pelo formulário de e-mail e senha, que fica acima
+ * deles — sem ele, depois de sair (ou de a sessão expirar) não haveria
+ * como voltar para a conta criada.
  *
  * A senha viaja junto porque o backend real a verifica (BCrypt, RNF0033)
  * — o mock aceitava qualquer coisa. Para quem assiste, nada muda: segue
@@ -57,29 +59,82 @@ export default function Login() {
   const [entrando, setEntrando] = useState(null);
   const [erro, setErro] = useState("");
 
-  async function acessar(conta) {
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+
+  // Chegou aqui porque a sessão expirou (o client.js deixa o aviso gravado
+  // antes de a RotaProtegida redirecionar). A marca só é apagada depois de
+  // montar, para o aviso aparecer mesmo com o StrictMode renderizando duas vezes.
+  const [sessaoExpirou] = useState(() => {
+    try { return sessionStorage.getItem("gakki_sessao_expirada") === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { sessionStorage.removeItem("gakki_sessao_expirada"); } catch { /* sem sessionStorage */ }
+  }, []);
+
+  async function autenticar(idDoBotao, emailConta, senhaConta, destinoPadrao) {
     setErro("");
-    setEntrando(conta.id);
+    setEntrando(idDoBotao);
     try {
-      const resp = await api.login(conta.email, conta.senha);
-      login(resp.nome, resp.perfil, resp.token);
+      const resp = await api.login(emailConta, senhaConta);
+      login(resp.nome, resp.perfil, resp.token, resp.refreshToken);
       // `state.from` tem prioridade: quem foi barrado tentando abrir uma
       // página específica volta para ela, não para o destino padrão.
-      navigate(location.state?.from || conta.destino);
+      navigate(location.state?.from || destinoPadrao(resp));
     } catch (e) {
       setErro(e.message);
       setEntrando(null);
     }
   }
 
+  function acessar(conta) {
+    return autenticar(conta.id, conta.email, conta.senha, () => conta.destino);
+  }
+
+  function entrarComConta(evento) {
+    evento.preventDefault();
+    const ehAdmin = (resp) => resp.perfil === "ADMINISTRADOR" || resp.perfil === "GERENTE_VENDAS";
+    return autenticar("formulario", email.trim(), senha, (resp) => (ehAdmin(resp) ? "/admin" : "/catalogo"));
+  }
+
   return (
     <div className="container container-estreito">
       <div className="pagina-titulo">
         <h1>Entrar</h1>
-        <p>Escolha um perfil para acessar a GAKKI STORE.</p>
+        <p>Entre com a sua conta ou escolha um perfil de demonstração.</p>
       </div>
 
+      {sessaoExpirou && (
+        <div className="aviso-sessao" role="status" data-testid="aviso-sessao-expirada">
+          Sua sessão expirou. Entre novamente para continuar.
+        </div>
+      )}
       {erro && <div className="erro-form" role="alert">{erro}</div>}
+
+      <form className="card card-pad form-login" onSubmit={entrarComConta} data-testid="form-login">
+        <div className="campo">
+          <label htmlFor="login-email">E-mail</label>
+          <input
+            id="login-email" type="email" required autoComplete="username"
+            data-testid="login-email"
+            value={email} onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div className="campo">
+          <label htmlFor="login-senha">Senha</label>
+          <input
+            id="login-senha" type="password" required autoComplete="current-password"
+            data-testid="login-senha"
+            value={senha} onChange={(e) => setSenha(e.target.value)}
+          />
+        </div>
+        <button type="submit" className="btn btn-primario btn-block" data-testid="login-enviar" disabled={entrando !== null}>
+          {entrando === "formulario" ? "Entrando…" : "Entrar"}
+        </button>
+      </form>
+
+      <h2 className="titulo-secao-login">Contas de demonstração</h2>
+      <p className="subtitulo-secao-login">Acesso com um clique, sem digitar nada.</p>
 
       <div className="grade-perfis">
         {CONTAS_DEMO.map((conta) => (
@@ -128,7 +183,7 @@ export default function Login() {
       </div>
 
       <p className="rodape-login">
-        Quer usar uma conta própria? <Link to="/registrar">Criar conta</Link>
+        Ainda não tem conta? <Link to="/registrar">Criar conta</Link>
       </p>
     </div>
   );

@@ -107,7 +107,7 @@ export default function Perfil() {
       // ANTES da próxima requisição — senão o carregar() abaixo levaria
       // 401 logo depois de um salvamento que deu certo.
       if (resposta.token) {
-        login(resposta.cliente.nome, resposta.cliente.perfil, resposta.token);
+        login(resposta.cliente.nome, resposta.cliente.perfil, resposta.token, resposta.refreshToken);
       }
 
       setMensagem("Dados atualizados.");

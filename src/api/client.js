@@ -144,15 +144,91 @@ function mensagemDeErro(dados, status) {
   return dados?.detail || dados?.title || `Erro ${status}`;
 }
 
-async function request(path, { method = "GET", body, auth = false } = {}) {
+// ---------------------------------------------------------------------
+// Sessão
+//
+// O token de acesso vale 15 minutos (gakki.jwt.access-token-ttl). Passado
+// esse prazo o backend responde 401 e, sem renovar, a pessoa continuaria
+// "logada" na tela sem conseguir usar nada ("Autenticação necessária para
+// acessar este recurso"). O refresh token (7 dias) é guardado no login
+// justamente para renovar sem pedir a senha de novo.
+// ---------------------------------------------------------------------
+const CHAVES_SESSAO = ["gakki_token", "gakki_refresh", "gakki_nome", "gakki_perfil"];
+
+// Várias chamadas podem tomar 401 ao mesmo tempo (a página de trocas faz
+// duas em paralelo). Todas esperam a MESMA renovação, em vez de cada uma
+// consumir o refresh token por conta própria.
+let renovacaoEmAndamento = null;
+
+/**
+ * Troca o refresh token por uma sessão nova.
+ * Devolve true (renovou), false (o backend recusou: token vencido,
+ * inválido ou conta inativa) ou null (não deu para saber: servidor fora do
+ * ar ou acordando, erro 5xx). No null a sessão NÃO é encerrada.
+ */
+function renovarToken() {
+  const refreshToken = localStorage.getItem("gakki_refresh");
+  if (!refreshToken) return Promise.resolve(false);
+
+  if (!renovacaoEmAndamento) {
+    renovacaoEmAndamento = fetch(`${API_BASE}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken }),
+    })
+      .then(async (res) => {
+        if (res.status >= 500) return null;
+        if (!res.ok) return false;
+        const sessao = await res.json();
+        localStorage.setItem("gakki_token", sessao.token);
+        if (sessao.refreshToken) localStorage.setItem("gakki_refresh", sessao.refreshToken);
+        return true;
+      })
+      .catch(() => null)
+      .finally(() => { renovacaoEmAndamento = null; });
+  }
+  return renovacaoEmAndamento;
+}
+
+// Limpa a sessão e avisa o AuthContext (que zera o usuário e deixa a
+// RotaProtegida levar ao login). O aviso na tela de login vai por
+// sessionStorage porque a navegação desmonta esta página.
+function encerrarSessaoExpirada() {
+  const tinhaSessao = !!localStorage.getItem("gakki_token");
+  CHAVES_SESSAO.forEach((chave) => localStorage.removeItem(chave));
+  if (!tinhaSessao) return; // outra chamada em paralelo já encerrou
+  try { sessionStorage.setItem("gakki_sessao_expirada", "1"); } catch { /* sem sessionStorage: segue sem o aviso */ }
+  window.dispatchEvent(new Event("gakki:sessao-expirada"));
+}
+
+async function request(path, { method = "GET", body, auth = false, jaRenovou = false } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (auth) Object.assign(headers, authHeaders());
+  const tokenEnviado = auth ? localStorage.getItem("gakki_token") : null;
 
   const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+
+  // 401 numa chamada autenticada = token de acesso vencido. O backend rejeita
+  // antes de processar, então repetir a chamada é seguro (inclusive POST).
+  // Só repete uma vez: se mesmo com token novo vier 401, o erro segue adiante.
+  if (res.status === 401 && auth && !jaRenovou) {
+    // Se outra chamada já renovou enquanto esta estava no ar, o token guardado
+    // mudou: basta repetir com ele, sem gastar outra renovação.
+    if (localStorage.getItem("gakki_token") !== tokenEnviado) {
+      return request(path, { method, body, auth, jaRenovou: true });
+    }
+    const renovou = await renovarToken();
+    if (renovou === true) return request(path, { method, body, auth, jaRenovou: true });
+    if (renovou === false) {
+      encerrarSessaoExpirada();
+      throw new Error("Sua sessão expirou. Entre novamente.");
+    }
+    throw new Error("Não foi possível renovar sua sessão agora. Verifique a conexão e tente de novo.");
+  }
 
   if (!res.ok) {
     let mensagem = `Erro ${res.status}`;

@@ -146,10 +146,9 @@ export default function Registrar() {
           : undefined,
       });
 
-      // Entra direto com a conta recém-criada: a tela de login só
-      // oferece os perfis de demonstração.
+      // Entra direto com a conta recém-criada, sem pedir e-mail e senha de novo.
       const sessao = await api.login(dados.email, dados.senha);
-      login(sessao.nome, sessao.perfil, sessao.token);
+      login(sessao.nome, sessao.perfil, sessao.token, sessao.refreshToken);
       navigate("/catalogo");
     } catch (e) {
       setErro(e.message);
