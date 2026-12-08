@@ -39,9 +39,15 @@ export default function Checkout() {
     validadeMes: "", validadeAno: "",
   });
 
-  // Vários cupons
+  // Vários cupons. `codigosCupom` é a única fonte da seleção: a lista
+  // marcável, as tags e o campo de digitar só leem e alteram ela.
   const [cupomAtual, setCupomAtual] = useState("");
   const [codigosCupom, setCodigosCupom] = useState([]);
+
+  // Cupons que o cliente já tem (RF0037). Aparecem como opções para marcar,
+  // para ele não precisar decorar o código.
+  const [cuponsDoCliente, setCuponsDoCliente] = useState([]);
+  const [carregandoCupons, setCarregandoCupons] = useState(true);
 
   // Prévia de frete (calculada de verdade no backend, com peso dos itens +
   // estado do endereço escolhido) — evita mostrar um total sem frete.
@@ -51,6 +57,13 @@ export default function Checkout() {
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [pedidoCriado, setPedidoCriado] = useState(null);
+
+  useEffect(() => {
+    api.meusCupons()
+      .then(setCuponsDoCliente)
+      .catch(() => setCuponsDoCliente([]))
+      .finally(() => setCarregandoCupons(false));
+  }, []);
 
   useEffect(() => {
     recarregar();
@@ -81,9 +94,20 @@ export default function Checkout() {
 
   const totalPedido = previsaoFrete?.valorTotalComFrete ?? (carrinho?.valorTotal || 0);
   const totalPagamentos = pagamentos.reduce((acc, p) => acc + Number(p.valor || 0), 0);
-  // Nota: o valor exato dos cupons só é confirmado no backend; aqui mostramos
-  // quantos foram adicionados, a validação de cobertura total acontece na confirmação.
-  const faltaAlocar = Math.max(0, totalPedido - totalPagamentos);
+  // Cupom de um código que o cliente digitou e que não está na lista tem valor
+  // desconhecido aqui: conta como aplicado, mas só o backend confirma o valor e
+  // a cobertura do total (na confirmação). Os da lista entram na conta abaixo.
+  const cuponsDisponiveis = cuponsDoCliente.filter((c) => !c.utilizado);
+  const valorCupons = codigosCupom.reduce(
+    (acc, codigo) => acc + Number(cuponsDisponiveis.find((c) => c.codigo === codigo)?.valor || 0),
+    0,
+  );
+  // RN0033 — só um promocional por compra: com um marcado, os outros ficam
+  // bloqueados na lista. Digitando o código a tela não impede: quem recusa é o backend.
+  const promocionalMarcado = cuponsDisponiveis.some(
+    (c) => c.tipo === "PROMOCIONAL" && codigosCupom.includes(c.codigo),
+  );
+  const faltaAlocar = Math.max(0, totalPedido - valorCupons - totalPagamentos);
   const podeConfirmar = enderecoId && !carregandoFrete && (pagamentos.length > 0 || codigosCupom.length > 0);
 
   async function salvarNovoEndereco(e) {
@@ -162,7 +186,7 @@ export default function Checkout() {
    *  calcular a diferença na mão quando divide entre dois cartões. */
   function alocarRestante(index) {
     const valorLinha = Number(pagamentos[index]?.valor || 0);
-    const restanteSemEsta = Math.max(0, totalPedido - (totalPagamentos - valorLinha));
+    const restanteSemEsta = Math.max(0, totalPedido - valorCupons - (totalPagamentos - valorLinha));
     atualizarPagamento(index, "valor", restanteSemEsta.toFixed(2));
   }
 
@@ -171,6 +195,10 @@ export default function Checkout() {
     if (!codigo || codigosCupom.includes(codigo)) return;
     setCodigosCupom((c) => [...c, codigo]);
     setCupomAtual("");
+  }
+
+  function alternarCupom(codigo) {
+    setCodigosCupom((c) => (c.includes(codigo) ? c.filter((x) => x !== codigo) : [...c, codigo]));
   }
 
   function removerCupom(codigo) {
@@ -428,6 +456,47 @@ export default function Checkout() {
           <section className="card card-pad passo">
             <h2 className="passo-titulo"><Tag size={18} strokeWidth={1.9} /> Cupons</h2>
 
+            {carregandoCupons ? (
+              <p className="passo-ajuda" data-testid="cupons-carregando">Carregando seus cupons…</p>
+            ) : cuponsDisponiveis.length === 0 ? (
+              <p className="passo-ajuda" data-testid="sem-cupons-checkout">Você não tem cupons disponíveis no momento.</p>
+            ) : (
+              <>
+                <p className="passo-ajuda">
+                  Marque os cupons que quer usar nesta compra. Só é possível usar um cupom promocional por compra.
+                </p>
+                <div className="lista-opcoes" data-testid="lista-cupons-disponiveis" aria-label="Seus cupons disponíveis" role="group">
+                  {cuponsDisponiveis.map((c) => {
+                    const marcado = codigosCupom.includes(c.codigo);
+                    const bloqueado = !marcado && c.tipo === "PROMOCIONAL" && promocionalMarcado;
+                    return (
+                      <label
+                        key={c.id}
+                        className={`opcao-selecionavel opcao-cupom${marcado ? " ativa" : ""}${bloqueado ? " bloqueada" : ""}`}
+                        data-testid="opcao-cupom"
+                        data-codigo={c.codigo}
+                        title={bloqueado ? "Já há um cupom promocional nesta compra" : undefined}
+                      >
+                        <input
+                          type="checkbox"
+                          data-testid="selecionar-cupom"
+                          checked={marcado}
+                          disabled={bloqueado}
+                          onChange={() => alternarCupom(c.codigo)}
+                        />
+                        <span className="opcao-conteudo">
+                          <strong>{c.codigo}</strong>
+                          <span>{c.tipo === "TROCA" ? "Cupom de troca" : "Cupom promocional"}</span>
+                        </span>
+                        <span className="opcao-cupom-valor">{formatarBRL(c.valor)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="rotulo-cupom">Tem outro código? Digite abaixo.</p>
+              </>
+            )}
+
             <div className="linha-cupom">
               <div className="campo-com-icone">
                 <Tag size={16} strokeWidth={1.8} />
@@ -485,6 +554,12 @@ export default function Checkout() {
               <div className="linha-resumo">
                 <span>Cupons aplicados</span>
                 <span data-testid="resumo-cupons">{codigosCupom.length}</span>
+              </div>
+            )}
+            {valorCupons > 0 && (
+              <div className="linha-resumo">
+                <span>Valor dos cupons</span>
+                <span data-testid="resumo-valor-cupons">− {formatarBRL(valorCupons)}</span>
               </div>
             )}
             {faltaAlocar > 0 && (
