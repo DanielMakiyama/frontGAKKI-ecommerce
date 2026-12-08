@@ -164,8 +164,11 @@ export default function Chatbot() {
         className="btn btn-primario chat-flutuante"
         onClick={() => setAberto((a) => !a)}
         data-testid="chat-abrir"
+        aria-label={aberto ? "Fechar assistente" : "Abrir assistente"}
       >
-        {aberto ? "Fechar" : <><MessageCircle size={17} /> Assistente</>}
+        {aberto
+          ? <><X size={17} /> <span className="chat-rotulo">Fechar</span></>
+          : <><MessageCircle size={17} /> <span className="chat-rotulo">Assistente</span></>}
       </button>
     </>
   );

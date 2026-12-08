@@ -1187,3 +1187,97 @@ table.tabela-simples tbody tr:hover { background: var(--cor-fundo-alt); }
 }
 .linha-item-troca label { display: flex; align-items: center; gap: .45rem; cursor: pointer; }
 .linha-item-troca input[type="number"] { width: 4.5rem; }
+
+/* ==========================================================================
+   Responsividade (celular e tablet)
+
+   Tudo aqui é @media ou só entra em ação quando o conteúdo não cabe, então
+   o desktop continua exatamente como era. Fica no fim do arquivo de
+   propósito: vence as regras de desktop sem precisar de !important.
+   ========================================================================== */
+
+/* Tabelas largas (Cupons, Clientes, Instrumentos) rolam para o lado dentro
+   do próprio cartão em vez de empurrar a página inteira. Se a tabela cabe,
+   nada muda: sem sobra de largura não há barra de rolagem. */
+.tabela-rolavel { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+
+/* Campo com ícone (busca, cupom): o <input> dentro dele mede ~20 caracteres
+   por padrão e, sem min-width: 0, impede o campo de encolher ao lado de um
+   botão, empurrando o "Adicionar" do cupom para fora do cartão. */
+.campo-com-icone, .campo-com-icone input { min-width: 0; }
+.linha-cupom .btn { flex-shrink: 0; }
+
+/* Coluna única `1fr` = minmax(auto, 1fr): ela não encolhe abaixo do
+   conteúdo mais largo (um <select> com texto comprido, por exemplo) e o
+   cartão vaza pela direita. minmax(0, 1fr) deixa o conteúdo se ajustar. */
+@media (max-width: 900px) {
+  .carrinho-layout, .checkout-layout, .produto-detalhe { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 880px) {
+  .catalogo-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Tablet em pé (701–900px): o recuo de 10rem do desktop deixaria só ~450px
+   de conteúdo a 768px, menos do que no celular. Aqui os layouts já viram
+   coluna única, então a margem encolhe junto. */
+@media (min-width: 701px) and (max-width: 900px) {
+  :root { --recuo-lateral: 2.5rem; }
+}
+
+@media (max-width: 700px) {
+  /* O iPhone dá zoom na página ao focar um campo com fonte menor que 16px.
+     Com 16px o teclado abre sem a tela "pular". */
+  input, select, textarea { font-size: 16px; }
+
+  /* Campo com 100% de largura: além de ser o que já acontece (a coluna
+     estica), faz o <select> com opção longa não alargar o cartão. */
+  .campo select, .campo textarea,
+  .campo input:not([type="checkbox"]):not([type="radio"]) { width: 100%; max-width: 100%; }
+
+  /* ---- Cabeçalho: mais baixo, e numa linha só quando couber ---- */
+  .gakki-header .container { padding-top: .55rem; padding-bottom: .55rem; gap: .35rem .6rem; }
+  .gakki-logo { gap: .45rem; }
+  .gakki-logo .simbolo { width: 30px; height: 30px; }
+  .palavra-marca { font-size: 1.2rem; }
+  .palavra-marca-sufixo { font-size: .8rem; }
+  /* margin-left: auto: se o menu cair para a 2ª linha, ele fica à direita e o
+     menu do usuário (ancorado nesse lado) não sai da tela. */
+  .gakki-nav { gap: .2rem .45rem; margin-left: auto; }
+  .gakki-nav a, .gakki-nav button.link { padding: .55rem 0; }
+  .icone-acao { padding: .65rem .45rem; min-width: 40px; min-height: 44px; justify-content: center; }
+  .menu-dropdown { max-width: calc(100vw - 2.5rem); }
+  .menu-dropdown a, .menu-dropdown button { padding: .85rem 1rem; }
+
+  /* ---- Alvos de toque: perto de 44px, o mínimo confortável para o dedo ---- */
+  .btn { min-height: 44px; }
+  .btn-sm { min-height: 40px; }
+  .chip { min-height: 38px; display: inline-flex; align-items: center; }
+  .filtro-opcao { min-height: 42px; display: flex; align-items: center; }
+  .btn-favorito { width: 40px; height: 40px; }
+  .btn-icone-perigo { min-width: 40px; min-height: 40px; }
+  .link-secao { padding: .6rem 0; }
+  /* Os pontinhos do carrossel continuam pequenos; só a área de toque cresce. */
+  .ponto { position: relative; }
+  .ponto::after { content: ""; position: absolute; inset: -12px -6px; }
+
+  /* ---- Assistente: botão redondo só com o ícone, e janela quase em tela cheia ---- */
+  .chat-flutuante { bottom: 1rem; right: 1rem; width: 52px; height: 52px; padding: 0; justify-content: center; }
+  .chat-flutuante .chat-rotulo { display: none; }
+  .chat-janela {
+    left: .75rem; right: .75rem; width: auto; max-width: none; bottom: 4.9rem;
+    height: min(560px, calc(100vh - 6.5rem));
+  }
+  @supports (height: 100dvh) {
+    .chat-janela { height: min(560px, calc(100dvh - 6.5rem)); }
+  }
+  .chat-acoes button { min-width: 40px; min-height: 40px; justify-content: center; }
+  .chat-input-row input { min-height: 48px; min-width: 0; }
+  .chat-input-row button { min-width: 72px; flex-shrink: 0; }
+  .chat-sugestoes button { padding: .5rem .8rem; }
+}
+
+/* Telas muito estreitas (320px): o espaço lateral encolhe um pouco mais. */
+@media (max-width: 360px) {
+  :root { --recuo-lateral: 1rem; }
+  .card-pad { padding: 1.1rem; }
+}

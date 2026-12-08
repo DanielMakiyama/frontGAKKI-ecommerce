@@ -22,6 +22,7 @@ export default function Cupons() {
       {cupons.length === 0 ? (
         <p data-testid="sem-cupons">Você ainda não tem nenhum cupom.</p>
       ) : (
+        <div className="tabela-rolavel">
         <table className="tabela-simples card card-pad" data-testid="tabela-cupons">
           <thead>
             <tr><th>Código</th><th>Tipo</th><th>Valor</th><th>Válido até</th><th>Status</th></tr>
@@ -42,6 +43,7 @@ export default function Cupons() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );

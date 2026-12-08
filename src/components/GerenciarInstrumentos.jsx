@@ -286,6 +286,7 @@ export default function GerenciarInstrumentos() {
         {instrumentos.length === 1 ? "instrumento encontrado" : "instrumentos encontrados"}
       </p>
 
+      <div className="tabela-rolavel">
       <table className="tabela-simples card card-pad">
         <thead>
           <tr>
@@ -327,6 +328,7 @@ export default function GerenciarInstrumentos() {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

@@ -630,6 +630,7 @@ function GerenciarClientes() {
         {clientes.length === 1 ? "cliente encontrado" : "clientes encontrados"}
       </p>
 
+      <div className="tabela-rolavel">
       <table className="tabela-simples card card-pad">
         <thead>
           <tr>
@@ -674,6 +675,7 @@ function GerenciarClientes() {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
