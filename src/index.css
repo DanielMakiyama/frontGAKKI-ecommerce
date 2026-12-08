@@ -1091,6 +1091,20 @@ table.tabela-simples tbody tr:hover { background: var(--cor-fundo-alt); }
    leitor de tela anuncia a <legend> ao entrar em cada campo do grupo.
    Só precisa da borda e do padding padrão do navegador zerados. */
 .grupo-campos { border: none; padding: 0; margin: 0 0 1.4rem; }
+/* O <fieldset> tem min-width: min-content por padrão do navegador, então
+   não encolhe abaixo do que cabe nos campos. E cada <input> sem largura
+   definida mede uns 200px. Uma linha com 4 campos (cidade, UF, CEP, país)
+   pedia ~850px num cartão de 720px e vazava pela direita. Com min-width: 0
+   no grupo e nas colunas, as colunas dividem o espaço do cartão. */
+.grupo-campos { min-width: 0; }
+.linha-campos > .campo { min-width: 0; }
+/* Em tela estreita 4 colunas ficam apertadas demais para digitar (o CEP
+   não cabe). As linhas quebram e cada campo ocupa pelo menos ~9rem; o
+   !important é para vencer o flex que o JSX define em style inline. */
+@media (max-width: 600px) {
+  .linha-campos { flex-wrap: wrap; }
+  .linha-campos > .campo { flex: 1 1 9rem !important; }
+}
 .grupo-campos legend {
   padding: 0; margin-bottom: .9rem;
   display: flex; align-items: center; gap: .5rem;
