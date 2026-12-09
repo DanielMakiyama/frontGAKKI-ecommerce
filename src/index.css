@@ -353,6 +353,14 @@ main { flex: 1; padding: 2.5rem var(--recuo-lateral) 4rem; }   /* faixa aplica o
 .btn-favorito:hover { color: var(--cor-primaria); border-color: var(--cor-primaria); transform: scale(1.08); }
 .btn-favorito.ativo { color: var(--cor-primaria); border-color: var(--cor-primaria); }
 .btn-favorito.ativo svg { fill: currentColor; }
+.btn-favorito:disabled { cursor: default; opacity: .6; transform: none; }
+.btn-favorito:disabled:hover { color: var(--cor-texto-suave); border-color: var(--cor-borda); }
+.btn-favorito.ativo:disabled:hover { color: var(--cor-primaria); border-color: var(--cor-primaria); }
+.aviso-favoritos {
+  position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); z-index: 60;
+  max-width: calc(100vw - 2rem); padding: .7rem 1.1rem; border-radius: var(--raio);
+  background: var(--cor-texto); color: #fff; font-size: .92rem; box-shadow: 0 6px 22px rgba(0, 0, 0, .25);
+}
 
 .selo {
   position: absolute; top: .65rem; left: .65rem; z-index: 2;

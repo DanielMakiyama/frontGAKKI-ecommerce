@@ -36,6 +36,10 @@ const PRONTOS = [
   "adicionarCartao",
   "atualizarCartao",
   "removerCartao",
+  // Favoritos da conta
+  "meusFavoritos",
+  "favoritar",
+  "desfavoritar",
   "definirCartaoPreferencial",
   // Domínio (RN0025)
   "listarBandeiras",
@@ -300,7 +304,10 @@ async function request(path, { method = "GET", body, auth = false, opcional = fa
     } catch {
       /* corpo vazio ou não-JSON */
     }
-    throw new Error(mensagem);
+    const erro = new Error(mensagem);
+    // Quem precisa distinguir "não existe" (404) de "caiu a rede" lê o status.
+    erro.status = res.status;
+    throw erro;
   }
 
   if (res.status === 204) return null;
@@ -341,6 +348,11 @@ const apiReal = {
   atualizarCartao: (id, payload) => request(`/clientes/me/cartoes/${id}`, { method: "PUT", body: payload, auth: true }),
   removerCartao: (id) => request(`/clientes/me/cartoes/${id}`, { method: "DELETE", auth: true }),
   definirCartaoPreferencial: (id) => request(`/clientes/me/cartoes/${id}/preferencial`, { method: "PATCH", auth: true }),
+  // Favoritos da conta: o GET traz { instrumentoIds } do mais recente ao mais
+  // antigo; PUT e DELETE são idempotentes (repetir não dá erro) e devolvem 204.
+  meusFavoritos: () => request("/clientes/me/favoritos", { auth: true }),
+  favoritar: (instrumentoId) => request(`/clientes/me/favoritos/${instrumentoId}`, { method: "PUT", auth: true }),
+  desfavoritar: (instrumentoId) => request(`/clientes/me/favoritos/${instrumentoId}`, { method: "DELETE", auth: true }),
   // RNF0044 — sem preferências cadastradas, o GET devolve 204 e vira null.
   minhasPreferencias: () => request("/clientes/me/preferencias", { auth: true }),
   salvarPreferencias: (payload) => request("/clientes/me/preferencias", { method: "PUT", body: payload, auth: true }),

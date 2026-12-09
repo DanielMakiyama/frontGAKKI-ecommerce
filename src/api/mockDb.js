@@ -57,6 +57,9 @@ export const db = {
 
   instrumentos: instrumentosSeed,
 
+  // Favoritos da conta: { clienteId, instrumentoId }, em ordem de curtida (o mais antigo primeiro).
+  favoritos: [],
+
   clientes: [
     { id: 1, codigo: "CLI-0001", nome: "Cliente Demonstração", email: "cliente@gakkistore.com", telefone: "11988887777", perfil: "CLIENTE", ativo: true },
     { id: 2, codigo: "CLI-0002", nome: "Administrador GAKKI", email: "admin@gakkistore.com", telefone: "11999990000", perfil: "ADMINISTRADOR", ativo: true },

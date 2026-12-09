@@ -22,7 +22,7 @@ export const formatarBRL = (valor) =>
  * para receber o próprio clique.
  */
 export default function ProdutoCard({ produto }) {
-  const { ehFavorito, alternar } = useFavoritos();
+  const { ehFavorito, alternar, habilitado } = useFavoritos();
 
   const favorito = ehFavorito(produto.id);
   const categoriaPrincipal = [...produto.categorias][0] || "Instrumento";
@@ -57,6 +57,7 @@ export default function ProdutoCard({ produto }) {
           type="button"
           className={`btn-favorito${favorito ? " ativo" : ""}`}
           onClick={() => alternar(produto.id)}
+          disabled={!habilitado}
           aria-pressed={favorito}
           aria-label={favorito ? `Remover ${produto.nome} dos favoritos` : `Favoritar ${produto.nome}`}
         >

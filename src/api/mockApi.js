@@ -281,6 +281,35 @@ export const apiMock = {
     if (cartao.preferencial && restantes.length > 0) restantes[0].preferencial = true;
     return null;
   },
+  // Favoritos da conta, como o backend: cada cliente enxerga só os seus,
+  // a lista vem do mais recente ao mais antigo e PUT/DELETE são idempotentes.
+  async meusFavoritos() {
+    await atraso(150);
+    const cliente = clienteAtual();
+    const ids = db.favoritos.filter((f) => f.clienteId === cliente.id).map((f) => f.instrumentoId);
+    return { instrumentoIds: ids.reverse() };
+  },
+  async favoritar(instrumentoId) {
+    await atraso(150);
+    const cliente = clienteAtual();
+    const id = Number(instrumentoId);
+    if (!db.instrumentos.some((i) => i.id === id && i.ativo)) {
+      const erro = new Error("Instrumento não encontrado");
+      erro.status = 404;
+      throw erro;
+    }
+    if (!db.favoritos.some((f) => f.clienteId === cliente.id && f.instrumentoId === id)) {
+      db.favoritos.push({ clienteId: cliente.id, instrumentoId: id });
+    }
+    return null;
+  },
+  async desfavoritar(instrumentoId) {
+    await atraso(150);
+    const cliente = clienteAtual();
+    const id = Number(instrumentoId);
+    db.favoritos = db.favoritos.filter((f) => !(f.clienteId === cliente.id && f.instrumentoId === id));
+    return null;
+  },
   async definirCartaoPreferencial(id) {
     await atraso();
     const cliente = clienteAtual();

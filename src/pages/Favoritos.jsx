@@ -3,32 +3,38 @@ import { Link } from "react-router-dom";
 import { HeartOff } from "lucide-react";
 import { api } from "../api/client";
 import ProdutoCard from "../components/ProdutoCard";
+import { useAuth } from "../context/AuthContext";
 import { useFavoritos } from "../context/FavoritosContext";
 
 /**
  * Favoritos — os instrumentos que o cliente curtiu.
  *
- * A lista de favoritos é só de IDs, guardada no navegador (ver
- * FavoritosContext); os dados de cada instrumento vêm sempre frescos da
- * API. Um GET /instrumentos traz quase todos de uma vez; os que não
- * aparecem nele (catálogo maior que a página, ou instrumento inativado
- * depois de curtido) são buscados um a um. O que a API não devolve mais
- * fica na tela como "não está mais à venda", com a opção de remover, para
- * o contador do cabeçalho nunca contar um item que a página não mostra.
+ * A lista de favoritos é só de IDs (ver FavoritosContext): de quem está
+ * logado, vem da conta; de visitante, fica no navegador. Os dados de cada
+ * instrumento vêm sempre frescos da API. Um GET /instrumentos traz quase
+ * todos de uma vez; os que não aparecem nele (catálogo maior que a página,
+ * ou instrumento inativado depois de curtido) são buscados um a um. O que a
+ * API não devolve mais fica na tela como "não está mais à venda", com a
+ * opção de remover, para o contador do cabeçalho nunca contar um item que
+ * a página não mostra.
  */
 export default function Favoritos() {
-  const { favoritos, alternar } = useFavoritos();
+  const { usuario } = useAuth();
+  const { favoritos, alternar, pronto, erroDeCarga, recarregar } = useFavoritos();
 
-  // Os IDs são lidos uma vez, ao abrir. Descurtir aqui tira o card da tela
-  // (a lista abaixo vem de `favoritos`), mas não dispara nova busca.
-  const [idsAoAbrir] = useState(favoritos);
+  // Os IDs são lidos uma vez, quando a lista fica pronta (logado, ela vem do
+  // backend e não existe na primeira renderização). Descurtir aqui tira o
+  // card da tela (a lista abaixo vem de `favoritos`), mas não dispara nova busca.
+  const [idsAoAbrir, setIdsAoAbrir] = useState(null);
+  if (pronto && !erroDeCarga && idsAoAbrir === null) setIdsAoAbrir(favoritos);
+
   const [produtos, setProdutos] = useState({});
   const [indisponiveis, setIndisponiveis] = useState([]);
-  const [carregando, setCarregando] = useState(idsAoAbrir.length > 0);
+  const [buscaConcluida, setBuscaConcluida] = useState(false);
   const [erro, setErro] = useState("");
 
   useEffect(() => {
-    if (idsAoAbrir.length === 0) return undefined;
+    if (idsAoAbrir === null || idsAoAbrir.length === 0) return undefined;
     let cancelado = false;
 
     async function carregar() {
@@ -51,13 +57,15 @@ export default function Favoritos() {
       } catch (e) {
         if (!cancelado) setErro(e.message);
       } finally {
-        if (!cancelado) setCarregando(false);
+        if (!cancelado) setBuscaConcluida(true);
       }
     }
 
     carregar();
     return () => { cancelado = true; };
   }, [idsAoAbrir]);
+
+  const carregando = !erroDeCarga && (idsAoAbrir === null || (idsAoAbrir.length > 0 && !buscaConcluida));
 
   // O curtido mais recente primeiro.
   const recentes = [...favoritos].reverse();
@@ -69,12 +77,25 @@ export default function Favoritos() {
     <div className="container">
       <div className="pagina-titulo">
         <h1>Favoritos</h1>
-        <p>Os instrumentos que você curtiu. Eles ficam salvos neste navegador.</p>
+        {usuario ? (
+          <p>Os instrumentos que você curtiu. Eles ficam salvos na sua conta, em qualquer aparelho.</p>
+        ) : (
+          <p>
+            Os instrumentos que você curtiu. Sem entrar, eles ficam salvos só neste navegador;{" "}
+            <Link to="/login">entre na sua conta</Link> para levá-los com você.
+          </p>
+        )}
       </div>
 
       {erro && <div className="erro-form">{erro}</div>}
 
-      {total === 0 ? (
+      {erroDeCarga ? (
+        <div className="estado-vazio" data-testid="favoritos-erro">
+          <HeartOff size={40} strokeWidth={1.3} />
+          <p>Não foi possível carregar seus favoritos agora.</p>
+          <button type="button" className="btn btn-primario btn-sm" onClick={recarregar}>Tentar de novo</button>
+        </div>
+      ) : total === 0 && !carregando ? (
         <div className="estado-vazio" data-testid="favoritos-vazio">
           <HeartOff size={40} strokeWidth={1.3} />
           <p>Você ainda não curtiu nenhum instrumento.</p>
@@ -83,7 +104,7 @@ export default function Favoritos() {
         </div>
       ) : carregando ? (
         <div className="grade-produtos" aria-hidden="true">
-          {idsAoAbrir.slice(0, 6).map((id) => (
+          {(idsAoAbrir ?? [0, 1, 2]).slice(0, 6).map((id) => (
             <div key={id} className="card produto-card-esqueleto">
               <div className="esqueleto esqueleto-midia" />
               <div className="conteudo">

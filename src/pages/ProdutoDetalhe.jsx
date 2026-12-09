@@ -15,7 +15,7 @@ export default function ProdutoDetalhe() {
   const { id } = useParams();
   const { usuario } = useAuth();
   const { adicionar } = useCart();
-  const { ehFavorito, alternar } = useFavoritos();
+  const { ehFavorito, alternar, habilitado } = useFavoritos();
   const navigate = useNavigate();
 
   const [produto, setProduto] = useState(null);
@@ -163,6 +163,7 @@ export default function ProdutoDetalhe() {
               type="button"
               className={`btn-favorito btn-favorito-grande${favorito ? " ativo" : ""}`}
               onClick={() => alternar(produto.id)}
+              disabled={!habilitado}
               aria-pressed={favorito}
               aria-label={favorito ? "Remover dos favoritos" : "Adicionar aos favoritos"}
             >
