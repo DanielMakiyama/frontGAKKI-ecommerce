@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router-dom";
 import Header from "./components/Header";
+import AvisoServidorLento from "./components/AvisoServidorLento";
 import Chatbot from "./components/Chatbot";
 import RotaProtegida from "./components/RotaProtegida";
 
@@ -21,6 +22,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <Header />
+      <AvisoServidorLento />
       <main>
         <Routes>
           <Route path="/" element={<Home />} />

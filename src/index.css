@@ -1330,3 +1330,10 @@ table.tabela-simples tbody tr:hover { background: var(--cor-fundo-alt); }
   :root { --recuo-lateral: 1rem; }
   .card-pad { padding: 1.1rem; }
 }
+
+/* Aviso de servidor devagar (Render acordando). Fica logo abaixo do cabeçalho. */
+.aviso-servidor { padding: 0 var(--recuo-lateral); background: var(--cor-fundo-alt); border-bottom: 1px solid var(--cor-borda); color: var(--cor-texto-suave); font-size: .92rem; }
+.aviso-servidor .container { display: flex; align-items: flex-start; gap: .65rem; padding-top: .7rem; padding-bottom: .7rem; }
+.aviso-servidor svg { flex: none; margin-top: .15rem; color: var(--cor-primaria); }
+.aviso-servidor p { margin: 0; }
+.aviso-servidor strong { color: var(--cor-tinta); }

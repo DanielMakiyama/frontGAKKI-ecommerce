@@ -124,6 +124,43 @@ const PRONTOS = [
 // projeto rodar recém-clonado sem ninguém precisar criar um .env.
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1";
 
+// ---------------------------------------------------------------------
+// Servidor devagar
+//
+// O backend roda no plano gratuito do Render: sem visitas por uns 15 minutos
+// ele dorme, e a primeira chamada depois disso leva de 30 a 60 segundos para
+// ser atendida. Sem nenhuma explicação a tela parece quebrada (catálogo no
+// esqueleto, "Entrando…" sem fim). Quando uma chamada passa de 4 segundos
+// sem resposta, avisamos a tela (AvisoServidorLento), que explica a espera.
+// ---------------------------------------------------------------------
+const ATRASO_PARA_AVISAR_MS = 4000;
+let chamadasLentas = 0;
+
+function avisarServidorLento(ativo) {
+  window.dispatchEvent(new CustomEvent("gakki:servidor-lento", { detail: ativo }));
+}
+
+async function fetchComAviso(url, opcoes, { semAviso = false } = {}) {
+  if (semAviso) return fetch(url, opcoes);
+
+  let lenta = false;
+  const alarme = setTimeout(() => {
+    lenta = true;
+    chamadasLentas += 1;
+    if (chamadasLentas === 1) avisarServidorLento(true);
+  }, ATRASO_PARA_AVISAR_MS);
+
+  try {
+    return await fetch(url, opcoes);
+  } finally {
+    clearTimeout(alarme);
+    if (lenta) {
+      chamadasLentas -= 1;
+      if (chamadasLentas === 0) avisarServidorLento(false);
+    }
+  }
+}
+
 function authHeaders() {
   const token = localStorage.getItem("gakki_token");
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -171,7 +208,7 @@ function renovarToken() {
   if (!refreshToken) return Promise.resolve(false);
 
   if (!renovacaoEmAndamento) {
-    renovacaoEmAndamento = fetch(`${API_BASE}/auth/refresh`, {
+    renovacaoEmAndamento = fetchComAviso(`${API_BASE}/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken }),
@@ -226,17 +263,17 @@ async function cabecalhoOpcional() {
   return authHeaders();
 }
 
-async function request(path, { method = "GET", body, auth = false, opcional = false, jaRenovou = false } = {}) {
+async function request(path, { method = "GET", body, auth = false, opcional = false, semAviso = false, jaRenovou = false } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (auth) Object.assign(headers, authHeaders());
   else if (opcional) Object.assign(headers, await cabecalhoOpcional());
   const tokenEnviado = auth ? localStorage.getItem("gakki_token") : null;
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetchComAviso(`${API_BASE}${path}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  }, { semAviso });
 
   // 401 numa chamada autenticada = token de acesso vencido. O backend rejeita
   // antes de processar, então repetir a chamada é seguro (inclusive POST).
@@ -245,10 +282,10 @@ async function request(path, { method = "GET", body, auth = false, opcional = fa
     // Se outra chamada já renovou enquanto esta estava no ar, o token guardado
     // mudou: basta repetir com ele, sem gastar outra renovação.
     if (localStorage.getItem("gakki_token") !== tokenEnviado) {
-      return request(path, { method, body, auth, jaRenovou: true });
+      return request(path, { method, body, auth, semAviso, jaRenovou: true });
     }
     const renovou = await renovarToken();
-    if (renovou === true) return request(path, { method, body, auth, jaRenovou: true });
+    if (renovou === true) return request(path, { method, body, auth, semAviso, jaRenovou: true });
     if (renovou === false) {
       encerrarSessaoExpirada();
       throw new Error("Sua sessão expirou. Entre novamente.");
@@ -444,7 +481,8 @@ const apiReal = {
   novaConversa: () => request("/chat/conversas", { method: "POST", auth: true }),
   mensagensDaConversa: (id, size = 30) => request(`/chat/conversas/${id}/mensagens?size=${size}`, { auth: true }),
   enviarMensagemChat: (conversaId, texto) =>
-    request(`/chat/conversas/${conversaId}/mensagens`, { method: "POST", body: { texto }, auth: true }),
+    // A IA local leva o tempo que levar: aqui a demora é esperada, não é o servidor dormindo.
+    request(`/chat/conversas/${conversaId}/mensagens`, { method: "POST", body: { texto }, auth: true, semAviso: true }),
   avaliarResposta: (mensagemId, avaliacao) =>
     request(`/chat/mensagens/${mensagemId}/avaliacao`, { method: "PUT", body: { avaliacao }, auth: true }),
 };
