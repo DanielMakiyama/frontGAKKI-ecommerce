@@ -6,6 +6,7 @@ import RotaProtegida from "./components/RotaProtegida";
 import Home from "./pages/Home";
 import Catalogo from "./pages/Catalogo";
 import ProdutoDetalhe from "./pages/ProdutoDetalhe";
+import Favoritos from "./pages/Favoritos";
 import Login from "./pages/Login";
 import Registrar from "./pages/Registrar";
 import Carrinho from "./pages/Carrinho";
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/catalogo" element={<RotaProtegida permitirVisitante exigirCliente><Catalogo /></RotaProtegida>} />
           <Route path="/produtos/:id" element={<RotaProtegida permitirVisitante exigirCliente><ProdutoDetalhe /></RotaProtegida>} />
+          <Route path="/favoritos" element={<RotaProtegida permitirVisitante exigirCliente><Favoritos /></RotaProtegida>} />
           <Route path="/login" element={<Login />} />
           <Route path="/registrar" element={<Registrar />} />
           <Route path="/carrinho" element={<RotaProtegida exigirCliente><Carrinho /></RotaProtegida>} />

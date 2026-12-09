@@ -204,7 +204,7 @@ button { font-family: inherit; cursor: pointer; }
 .seta-menu { transition: transform .18s ease; }
 .seta-menu.aberta { transform: rotate(180deg); }
 
-.badge-carrinho {
+.badge-carrinho, .badge-favoritos {
   background: var(--cor-primaria); color: #fff; border-radius: var(--raio-pill);
   font-size: 0.66rem; font-weight: 700; padding: 0px 6px; min-width: 17px; text-align: center;
   position: absolute; top: -4px; right: -6px; line-height: 1.6;
@@ -217,6 +217,15 @@ button { font-family: inherit; cursor: pointer; }
 }
 .icone-acao:hover { background: var(--cor-fundo-alt); color: var(--cor-tinta); }
 .rotulo-icone { font-size: 0.9rem; font-weight: 500; }
+
+/* Favoritos: no celular o atalho do cabeçalho some para o cliente logado (não há
+   largura) e entra o item do menu da conta; no desktop é o contrário. */
+@media (max-width: 700px) { .gakki-nav .oculto-no-celular { display: none; } }
+@media (min-width: 701px) { .menu-dropdown .so-no-celular { display: none; } }
+.menu-contagem {
+  margin-left: auto; background: var(--cor-primaria); color: #fff; border-radius: var(--raio-pill);
+  font-size: 0.7rem; font-weight: 700; padding: 0 7px; min-width: 20px; text-align: center; line-height: 1.6;
+}
 
 .menu-usuario { position: relative; }
 .avatar-btn { display: flex; align-items: center; gap: .3rem; }
@@ -492,6 +501,15 @@ main { flex: 1; padding: 2.5rem var(--recuo-lateral) 4rem; }   /* faixa aplica o
   gap: .75rem; padding: 3.5rem 1.5rem; text-align: center; color: var(--cor-texto-suave);
 }
 .estado-vazio svg { color: var(--cor-texto-fraco); }
+.estado-vazio .estado-vazio-dica { font-size: .9rem; color: var(--cor-texto-fraco); }
+
+/* Favoritos: instrumento curtido que saiu do catálogo. */
+.favoritos-fora-de-venda { list-style: none; margin: 0 0 1.5rem; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
+.favoritos-fora-de-venda li {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  padding: .8rem 1rem; border: 1px dashed var(--cor-borda); border-radius: var(--raio);
+  background: var(--cor-fundo-alt); color: var(--cor-texto-suave); font-size: .92rem;
+}
 
 .resumo-total {
   display: flex; justify-content: space-between; align-items: center;

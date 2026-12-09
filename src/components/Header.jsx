@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { ShoppingCart, User, Package, Tag, RefreshCw, LogOut, LayoutDashboard, ChevronDown } from "lucide-react";
+import { ShoppingCart, Heart, User, Package, Tag, RefreshCw, LogOut, LayoutDashboard, ChevronDown } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import { useFavoritos } from "../context/FavoritosContext";
 import LogoGakki from "./LogoGakki";
 
 export default function Header() {
   const { usuario, logout, isAdmin } = useAuth();
   const { totalItens } = useCart();
+  const { total: totalFavoritos } = useFavoritos();
   const navigate = useNavigate();
   const [menuAberto, setMenuAberto] = useState(false);
   const menuRef = useRef(null);
@@ -57,6 +59,22 @@ export default function Header() {
             </NavLink>
           )}
 
+          {/* No celular o cabeçalho não tem largura para mais um ícone (o cliente
+              logado já enche a linha): lá o acesso é pelo menu da conta. O
+              visitante não tem menu, então o coração fica para ele em
+              qualquer tela. */}
+          {!isAdmin && (
+            <NavLink
+              to="/favoritos"
+              className={({ isActive }) => `icone-acao${usuario ? " oculto-no-celular" : ""}${isActive ? " ativo" : ""}`}
+              aria-label={`Favoritos (${totalFavoritos} ${totalFavoritos === 1 ? "item" : "itens"})`}
+              data-testid="link-favoritos"
+            >
+              <Heart size={20} strokeWidth={1.8} />
+              {totalFavoritos > 0 && <span className="badge-favoritos" aria-hidden="true">{totalFavoritos}</span>}
+            </NavLink>
+          )}
+
           {usuario && !isAdmin && (
             <Link to="/carrinho" className="icone-acao" aria-label={`Carrinho (${totalItens} ${totalItens === 1 ? "item" : "itens"})`}>
               <ShoppingCart size={20} strokeWidth={1.8} />
@@ -91,6 +109,10 @@ export default function Header() {
                   </div>
                   {!isAdmin && (
                     <>
+                      <Link to="/favoritos" role="menuitem" className="so-no-celular" onClick={() => setMenuAberto(false)} data-testid="menu-favoritos">
+                        <Heart size={16} strokeWidth={1.8} /> Favoritos
+                        {totalFavoritos > 0 && <span className="menu-contagem">{totalFavoritos}</span>}
+                      </Link>
                       <Link to="/pedidos" role="menuitem" onClick={() => setMenuAberto(false)}><Package size={16} strokeWidth={1.8} /> Meus pedidos</Link>
                       <Link to="/trocas" role="menuitem" onClick={() => setMenuAberto(false)}><RefreshCw size={16} strokeWidth={1.8} /> Trocas</Link>
                       <Link to="/cupons" role="menuitem" onClick={() => setMenuAberto(false)}><Tag size={16} strokeWidth={1.8} /> Cupons</Link>
