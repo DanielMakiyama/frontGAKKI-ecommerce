@@ -5,6 +5,10 @@ import { api } from "../api/client";
 import ProdutoCard from "../components/ProdutoCard";
 import FiltrosCatalogo, { FAIXAS_PRECO } from "../components/FiltrosCatalogo";
 
+// Compara texto sem depender de acento nem de maiúscula: "violao" acha "Violão".
+const normalizar = (texto) =>
+  String(texto ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
 const FILTROS_VAZIOS = {
   busca: "",
   categoriaId: "",
@@ -35,7 +39,6 @@ export default function Catalogo() {
     ...FILTROS_VAZIOS,
     categoriaId: searchParams.get("categoria") || "",
   }));
-  const [buscaAplicada, setBuscaAplicada] = useState("");
   const [ordenacao, setOrdenacao] = useState("relevancia");
 
   // Mão inversa: mexer nos chips reescreve a URL. `replace: true` evita
@@ -50,50 +53,52 @@ export default function Catalogo() {
   }, [filtros.categoriaId, searchParams, setSearchParams]);
 
   const [carregando, setCarregando] = useState(true);
+  const [categoriasCarregadas, setCategoriasCarregadas] = useState(false);
   const [erro, setErro] = useState("");
 
   useEffect(() => {
-    api.listarCategorias().then(setCategorias).catch(() => {});
+    api.listarCategorias().then(setCategorias).catch(() => {}).finally(() => setCategoriasCarregadas(true));
     api.listarFabricantes().then(setFabricantes).catch(() => {});
   }, []);
 
-  // Debounce: o filtro de nome só vai para a API 350ms depois que o
-  // usuário para de digitar, em vez de uma requisição por tecla.
-  useEffect(() => {
-    const timer = setTimeout(() => setBuscaAplicada(filtros.busca), 350);
-    return () => clearTimeout(timer);
-  }, [filtros.busca]);
-
   /**
-   * Divisão de trabalho entre servidor e navegador:
+   * Todos os filtros e a ordenação são aplicados aqui, no navegador,
+   * sobre a lista que a API devolve uma única vez.
    *
-   *   • nome e categoria → vão para a API, porque ela já sabe filtrar
-   *     por eles (e um dia serão índices no banco);
-   *   • preço, marca, estoque e ordenação → aplicados aqui, sobre a
-   *     página já recebida.
+   * O GET /instrumentos do backend só pagina: ele ignora `nome` e
+   * `categoriaId` na URL. Por isso o catálogo NÃO manda filtro nenhum
+   * para a API — mandava, e o chip "Guitarras" mostrava tudo do mesmo
+   * jeito. A busca também não precisa mais de debounce: filtrar uma
+   * lista que já está na memória é instantâneo.
    *
    * Isso só é honesto porque o catálogo cabe numa página (size: 50).
-   * Quando passar disso, esses quatro precisam virar query params —
-   * senão a paginação passa a ordenar/filtrar só o pedaço visível.
+   * Quando passar disso, filtros e ordenação precisam virar query
+   * params no backend — senão a paginação passa a filtrar só o pedaço
+   * visível.
    */
   useEffect(() => {
-    setCarregando(true);
-    setErro("");
-    const params = { size: 50 };
-    if (buscaAplicada) params.nome = buscaAplicada;
-    if (filtros.categoriaId) params.categoriaId = filtros.categoriaId;
-
     api
-      .listarInstrumentos(params)
+      .listarInstrumentos({ size: 50 })
       .then((page) => setInstrumentos(page.content || []))
       .catch((e) => setErro(e.message))
       .finally(() => setCarregando(false));
-  }, [buscaAplicada, filtros.categoriaId]);
+  }, []);
+
+  // `instrumento.categorias` traz os NOMES (a API devolve lista de texto),
+  // enquanto o chip guarda o id: a ponte é a lista de categorias.
+  const nomeCategoriaFiltrada = categorias.find((c) => String(c.id) === filtros.categoriaId)?.nome;
+
+  // Quem chega por `?categoria=` precisa esperar a lista de categorias
+  // para saber qual nome filtrar; sem isso a vitrine piscaria completa.
+  const aguardando = carregando || (filtros.categoriaId !== "" && !categoriasCarregadas);
 
   const visiveis = useMemo(() => {
     const faixa = FAIXAS_PRECO.find((f) => f.id === filtros.faixaPreco) || FAIXAS_PRECO[0];
+    const busca = normalizar(filtros.busca);
 
     const lista = instrumentos.filter((i) => {
+      if (busca && !normalizar(i.nome).includes(busca)) return false;
+      if (filtros.categoriaId && !(i.categorias ?? []).includes(nomeCategoriaFiltrada)) return false;
       const preco = i.valorVenda ?? 0;
       if (preco < faixa.min || preco > faixa.max) return false;
       if (filtros.fabricante && i.fabricante !== filtros.fabricante) return false;
@@ -110,7 +115,7 @@ export default function Catalogo() {
     if (ordenacao === "lancamento") ordenada.sort((a, b) => (b.anoFabricacao || 0) - (a.anoFabricacao || 0));
 
     return ordenada;
-  }, [instrumentos, filtros.faixaPreco, filtros.fabricante, filtros.somenteEstoque, ordenacao]);
+  }, [instrumentos, filtros.busca, filtros.categoriaId, nomeCategoriaFiltrada, filtros.faixaPreco, filtros.fabricante, filtros.somenteEstoque, ordenacao]);
 
   const temFiltroAtivo = useMemo(
     () => Object.keys(FILTROS_VAZIOS).some((k) => filtros[k] !== FILTROS_VAZIOS[k]),
@@ -158,7 +163,7 @@ export default function Catalogo() {
         <section aria-label="Resultados">
           <div className="barra-resultados">
             <p className="contagem-resultados" aria-live="polite">
-              {carregando ? "Buscando instrumentos…" : (
+              {aguardando ? "Buscando instrumentos…" : (
                 <>
                   <strong>{visiveis.length}</strong>{" "}
                   {visiveis.length === 1 ? "instrumento encontrado" : "instrumentos encontrados"}
@@ -200,7 +205,7 @@ export default function Catalogo() {
 
           {erro && <div className="erro-form">{erro}</div>}
 
-          {carregando ? (
+          {aguardando ? (
             // Esqueleto no formato do card: a página não "pula" quando
             // os dados chegam, e a espera parece mais curta.
             <div className="grade-produtos" aria-hidden="true">
