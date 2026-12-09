@@ -875,6 +875,13 @@ table.tabela-simples tbody tr:hover { background: var(--cor-fundo-alt); }
 }
 @media (max-width: 620px) { .linha-pagamento { grid-template-columns: 1fr auto auto; } }
 
+/* Parcelas da linha de cartão: ocupa a linha inteira, abaixo de cartão, valor e botões. */
+.parcelas-pagamento {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: .6rem; min-width: 0;
+}
+.parcelas-pagamento label { font-size: 0.82rem; font-weight: 600; color: var(--cor-texto-suave); white-space: nowrap; }
+.parcelas-pagamento select { flex: 1; min-width: 0; }
+
 .campo-moeda {
   display: flex; align-items: center; gap: .35rem;
   border: 1px solid var(--cor-borda); border-radius: var(--raio-sm);

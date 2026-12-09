@@ -362,7 +362,7 @@ export const apiMock = {
       itens: db.carrinho.itens.map((i) => ({ itemPedidoId: gerarId(), instrumentoId: i.instrumentoId, instrumento: i.nomeInstrumento, quantidade: i.quantidade, valorUnitario: i.valorUnitario, emTroca: false })),
       pagamentosCartao: (payload.pagamentosCartao || []).map((p) => {
         const cartao = db.cartoes.find((c) => c.id === p.cartaoCreditoId);
-        return { cartaoApelido: cartao?.apelido, ultimosDigitos: cartao?.ultimosDigitos, valor: p.valor };
+        return { cartaoApelido: cartao?.apelido, ultimosDigitos: cartao?.ultimosDigitos, valor: p.valor, parcelas: p.parcelas || 1 };
       }),
       cuponsUtilizados: payload.codigosCupom || [],
     };

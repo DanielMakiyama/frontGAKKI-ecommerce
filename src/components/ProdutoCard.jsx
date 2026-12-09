@@ -2,8 +2,7 @@ import { Link } from "react-router-dom";
 import { Heart } from "lucide-react";
 import IconeInstrumento from "./IconeInstrumento";
 import { useFavoritos } from "../context/FavoritosContext";
-
-const PARCELAS = 10;
+import { maxParcelas } from "../utils/parcelamento";
 
 export const formatarBRL = (valor) =>
   (valor ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -26,6 +25,8 @@ export default function ProdutoCard({ produto }) {
 
   const favorito = ehFavorito(produto.id);
   const categoriaPrincipal = [...produto.categorias][0] || "Instrumento";
+  // Só anuncia o que o checkout aceita: até 10x, parcela de ao menos R$ 10,00.
+  const parcelas = maxParcelas(produto.valorVenda);
   const semEstoque = !produto.quantidadeEstoque;
   const poucasUnidades = !semEstoque && produto.quantidadeEstoque <= 5;
 
@@ -69,9 +70,11 @@ export default function ProdutoCard({ produto }) {
 
         <div className="bloco-preco">
           <span className="preco" data-testid="produto-card-preco">{formatarBRL(produto.valorVenda)}</span>
-          <span className="parcelamento">
-            ou {PARCELAS}x de {formatarBRL(produto.valorVenda / PARCELAS)} sem juros
-          </span>
+          {parcelas > 1 && (
+            <span className="parcelamento">
+              ou {parcelas}x de {formatarBRL(produto.valorVenda / parcelas)} sem juros
+            </span>
+          )}
         </div>
       </div>
     </article>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CheckCircle2, CreditCard, MapPin, Plus, Tag, Trash2, X } from "lucide-react";
 import { api } from "../api/client";
+import { maxParcelas, parcelasEfetivas, MAXIMO_DE_PARCELAS, PARCELA_MINIMA } from "../utils/parcelamento";
 import { useCart } from "../context/CartContext";
 import AvisoAjusteEstoque from "../components/AvisoAjusteEstoque";
 import { formatarBRL } from "../components/ProdutoCard";
@@ -171,7 +172,7 @@ export default function Checkout() {
 
   function adicionarLinhaPagamento() {
     if (cartoes.length === 0) return;
-    setPagamentos((p) => [...p, { cartaoCreditoId: cartoes[0].id, valor: faltaAlocar > 0 ? faltaAlocar.toFixed(2) : "" }]);
+    setPagamentos((p) => [...p, { cartaoCreditoId: cartoes[0].id, valor: faltaAlocar > 0 ? faltaAlocar.toFixed(2) : "", parcelas: 1 }]);
   }
 
   function atualizarPagamento(index, campo, valor) {
@@ -213,7 +214,11 @@ export default function Checkout() {
         enderecoEntregaId: Number(enderecoId),
         pagamentosCartao: pagamentos
           .filter((p) => p.cartaoCreditoId && Number(p.valor) > 0)
-          .map((p) => ({ cartaoCreditoId: Number(p.cartaoCreditoId), valor: Number(p.valor) })),
+          .map((p) => ({
+            cartaoCreditoId: Number(p.cartaoCreditoId),
+            valor: Number(p.valor),
+            parcelas: parcelasEfetivas(p.parcelas, p.valor),
+          })),
         codigosCupom: codigosCupom,
       };
       const pedido = await api.finalizarCompra(payload);
@@ -366,6 +371,7 @@ export default function Checkout() {
             <h2 className="passo-titulo"><CreditCard size={18} strokeWidth={1.9} /> Pagamento</h2>
             <p className="passo-ajuda">
               Combine um ou mais cartões e/ou cupons — a soma precisa cobrir o total do pedido.
+              Cada cartão pode ser parcelado em até {MAXIMO_DE_PARCELAS}x sem juros, com parcela mínima de {formatarBRL(PARCELA_MINIMA)}.
             </p>
 
             {pagamentos.map((linha, i) => (
@@ -397,6 +403,26 @@ export default function Checkout() {
                 <button type="button" className="btn-icone-perigo" data-testid="btn-remover-pagamento" onClick={() => removerPagamento(i)} aria-label={`Remover linha ${i + 1}`}>
                   <Trash2 size={16} strokeWidth={1.8} />
                 </button>
+
+                {/* Parcelas: só as que o valor da linha comporta; ao baixar o valor, a escolha encolhe junto (parcelasEfetivas). */}
+                <div className="parcelas-pagamento">
+                  <label htmlFor={`parcelas-${i}`}>Parcelas</label>
+                  <select
+                    id={`parcelas-${i}`}
+                    className="select-filtro"
+                    data-testid="pagamento-parcelas"
+                    value={parcelasEfetivas(linha.parcelas, linha.valor)}
+                    onChange={(e) => atualizarPagamento(i, "parcelas", Number(e.target.value))}
+                  >
+                    {Array.from({ length: maxParcelas(linha.valor) }, (_, k) => k + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n === 1
+                          ? `À vista — ${formatarBRL(Number(linha.valor || 0))}`
+                          : `${n}x de ${formatarBRL(Number(linha.valor || 0) / n)} sem juros`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             ))}
 

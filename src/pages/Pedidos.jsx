@@ -172,7 +172,7 @@ export default function Pedidos() {
 
               {p.pagamentosCartao?.length > 0 && (
                 <p style={{ fontSize: "0.8rem", color: "var(--cor-texto-suave)" }}>
-                  Pago com: {p.pagamentosCartao.map((pg) => `${pg.cartaoApelido} •••• ${pg.ultimosDigitos} (${formatarBRL(pg.valor)})`).join(" + ")}
+                  Pago com: {p.pagamentosCartao.map((pg) => `${pg.cartaoApelido} •••• ${pg.ultimosDigitos} (${formatarBRL(pg.valor)}${pg.parcelas > 1 ? ` em ${pg.parcelas}x sem juros` : ""})`).join(" + ")}
                 </p>
               )}
               {p.cuponsUtilizados?.length > 0 && (

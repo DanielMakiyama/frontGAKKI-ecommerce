@@ -202,7 +202,7 @@ function GerenciarPedidos() {
 
                     {p.pagamentosCartao?.length > 0 && (
                       <p style={{ fontSize: "0.82rem", marginTop: ".6rem" }}>
-                        <strong>Pago com:</strong> {p.pagamentosCartao.map((pg) => `${pg.cartaoApelido} •••• ${pg.ultimosDigitos} (${pg.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})`).join(" + ")}
+                        <strong>Pago com:</strong> {p.pagamentosCartao.map((pg) => `${pg.cartaoApelido} •••• ${pg.ultimosDigitos} (${pg.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}${pg.parcelas > 1 ? ` em ${pg.parcelas}x` : ""})`).join(" + ")}
                       </p>
                     )}
                     {p.cuponsUtilizados?.length > 0 && (

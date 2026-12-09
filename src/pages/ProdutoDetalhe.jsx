@@ -8,8 +8,7 @@ import { useFavoritos } from "../context/FavoritosContext";
 import GaleriaProduto from "../components/GaleriaProduto";
 import SeletorQuantidade from "../components/SeletorQuantidade";
 import { formatarBRL } from "../components/ProdutoCard";
-
-const PARCELAS = 10;
+import { maxParcelas } from "../utils/parcelamento";
 
 export default function ProdutoDetalhe() {
   const { id } = useParams();
@@ -104,9 +103,11 @@ export default function ProdutoDetalhe() {
 
           <div className="bloco-valores">
             <span className="preco-grande" data-testid="produto-preco">{formatarBRL(produto.valorVenda)}</span>
-            <span className="parcelamento">
-              ou {PARCELAS}x de {formatarBRL(produto.valorVenda / PARCELAS)} sem juros
-            </span>
+            {maxParcelas(produto.valorVenda) > 1 && (
+              <span className="parcelamento">
+                ou {maxParcelas(produto.valorVenda)}x de {formatarBRL(produto.valorVenda / maxParcelas(produto.valorVenda))} sem juros
+              </span>
+            )}
           </div>
 
           <p className={`aviso-estoque${semEstoque ? " indisponivel" : ""}`} data-testid="produto-estoque">
