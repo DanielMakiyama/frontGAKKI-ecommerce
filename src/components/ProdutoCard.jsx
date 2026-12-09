@@ -3,6 +3,7 @@ import { Heart } from "lucide-react";
 import IconeInstrumento from "./IconeInstrumento";
 import { useFavoritos } from "../context/FavoritosContext";
 import { maxParcelas } from "../utils/parcelamento";
+import { estaReservado, unidadesDisponiveis } from "../utils/disponibilidade";
 
 export const formatarBRL = (valor) =>
   (valor ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -27,8 +28,10 @@ export default function ProdutoCard({ produto }) {
   const categoriaPrincipal = [...produto.categorias][0] || "Instrumento";
   // Só anuncia o que o checkout aceita: até 10x, parcela de ao menos R$ 10,00.
   const parcelas = maxParcelas(produto.valorVenda);
-  const semEstoque = !produto.quantidadeEstoque;
-  const poucasUnidades = !semEstoque && produto.quantidadeEstoque <= 5;
+  // Anuncia o que dá para comprar agora, não o estoque físico.
+  const disponivel = unidadesDisponiveis(produto);
+  const semEstoque = disponivel === 0;
+  const poucasUnidades = !semEstoque && disponivel <= 5;
 
   return (
     <article
@@ -39,10 +42,14 @@ export default function ProdutoCard({ produto }) {
       <div className="produto-midia">
         <IconeInstrumento categoria={categoriaPrincipal} />
 
-        {semEstoque && <span className="selo selo-esgotado" data-testid="selo-esgotado">Esgotado</span>}
+        {semEstoque && (
+          <span className="selo selo-esgotado" data-testid="selo-esgotado">
+            {estaReservado(produto) ? "Indisponível" : "Esgotado"}
+          </span>
+        )}
         {poucasUnidades && (
           <span className="selo selo-alerta" data-testid="selo-alerta">
-            {produto.quantidadeEstoque === 1 ? "Última unidade" : `Restam ${produto.quantidadeEstoque}`}
+            {disponivel === 1 ? "Última unidade" : `Restam ${disponivel}`}
           </span>
         )}
 

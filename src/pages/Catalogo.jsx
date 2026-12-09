@@ -4,6 +4,7 @@ import { PackageX, X } from "lucide-react";
 import { api } from "../api/client";
 import ProdutoCard from "../components/ProdutoCard";
 import FiltrosCatalogo, { FAIXAS_PRECO } from "../components/FiltrosCatalogo";
+import { unidadesDisponiveis } from "../utils/disponibilidade";
 
 // Compara texto sem depender de acento nem de maiúscula: "violao" acha "Violão".
 const normalizar = (texto) =>
@@ -102,7 +103,7 @@ export default function Catalogo() {
       const preco = i.valorVenda ?? 0;
       if (preco < faixa.min || preco > faixa.max) return false;
       if (filtros.fabricante && i.fabricante !== filtros.fabricante) return false;
-      if (filtros.somenteEstoque && !i.quantidadeEstoque) return false;
+      if (filtros.somenteEstoque && unidadesDisponiveis(i) === 0) return false;
       return true;
     });
 

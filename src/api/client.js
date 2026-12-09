@@ -201,9 +201,35 @@ function encerrarSessaoExpirada() {
   window.dispatchEvent(new Event("gakki:sessao-expirada"));
 }
 
-async function request(path, { method = "GET", body, auth = false, jaRenovou = false } = {}) {
+// O token de acesso é um JWT: o prazo está no próprio token, dá para saber
+// que venceu sem gastar uma chamada.
+function tokenVencido(token) {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.exp === "number" && payload.exp * 1000 <= Date.now() + 5000;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Cabeçalho para chamada PÚBLICA que fica mais exata com o cliente
+ * identificado: a vitrine desconta do disponível o que está nos carrinhos dos
+ * OUTROS, nunca o que está no dele. Sem sessão, segue como visitante. Com token
+ * vencido, tenta renovar antes; se não der, também segue como visitante e NÃO
+ * encerra a sessão — isso fica com a primeira chamada que exige login.
+ */
+async function cabecalhoOpcional() {
+  const token = localStorage.getItem("gakki_token");
+  if (!token) return {};
+  if (tokenVencido(token)) await renovarToken();
+  return authHeaders();
+}
+
+async function request(path, { method = "GET", body, auth = false, opcional = false, jaRenovou = false } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (auth) Object.assign(headers, authHeaders());
+  else if (opcional) Object.assign(headers, await cabecalhoOpcional());
   const tokenEnviado = auth ? localStorage.getItem("gakki_token") : null;
 
   const res = await fetch(`${API_BASE}${path}`, {
@@ -254,9 +280,9 @@ const apiReal = {
   // Catálogo (público)
   listarInstrumentos: (params = {}) => {
     const qs = new URLSearchParams(params).toString();
-    return request(`/instrumentos?${qs}`);
+    return request(`/instrumentos?${qs}`, { opcional: true });
   },
-  buscarInstrumento: (id) => request(`/instrumentos/${id}`),
+  buscarInstrumento: (id) => request(`/instrumentos/${id}`, { opcional: true }),
   listarCategorias: () => request("/categorias"),
   listarFabricantes: () => request("/fabricantes"),
 

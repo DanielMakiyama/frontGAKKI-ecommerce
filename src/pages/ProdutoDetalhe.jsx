@@ -9,6 +9,7 @@ import GaleriaProduto from "../components/GaleriaProduto";
 import SeletorQuantidade from "../components/SeletorQuantidade";
 import { formatarBRL } from "../components/ProdutoCard";
 import { maxParcelas } from "../utils/parcelamento";
+import { estaReservado, unidadesDisponiveis } from "../utils/disponibilidade";
 
 export default function ProdutoDetalhe() {
   const { id } = useParams();
@@ -45,6 +46,15 @@ export default function ProdutoDetalhe() {
       setMensagem(`${quantidade} ${quantidade === 1 ? "item adicionado" : "itens adicionados"} ao carrinho.`);
     } catch (e) {
       setErro(e.message);
+      // A recusa quase sempre é o disponível ter mudado (outro cliente
+      // reservou a unidade): relê o produto para a página parar de anunciar
+      // o que o carrinho não aceita.
+      api.buscarInstrumento(id)
+        .then((atual) => {
+          setProduto(atual);
+          setQuantidade((q) => Math.max(1, Math.min(q, unidadesDisponiveis(atual))));
+        })
+        .catch(() => { /* a mensagem de erro acima já está na tela */ });
     } finally {
       setEnviando(false);
     }
@@ -72,8 +82,11 @@ export default function ProdutoDetalhe() {
 
   const categorias = [...produto.categorias];
   const favorito = ehFavorito(produto.id);
-  const estoque = produto.quantidadeEstoque || 0;
+  // `estoque` é o que dá para comprar agora (ver utils/disponibilidade.js),
+  // não o estoque físico: unidades reservadas por outras compras não contam.
+  const estoque = unidadesDisponiveis(produto);
   const semEstoque = estoque === 0;
+  const reservado = estaReservado(produto);
   const poucasUnidades = !semEstoque && estoque <= 5;
 
   return (
@@ -111,7 +124,9 @@ export default function ProdutoDetalhe() {
           </div>
 
           <p className={`aviso-estoque${semEstoque ? " indisponivel" : ""}`} data-testid="produto-estoque">
-            {semEstoque
+            {reservado
+              ? "Indisponível no momento: as unidades restantes estão reservadas em outras compras. Se alguma não for concluída, volta à venda."
+              : semEstoque
               ? "Sem estoque no momento"
               : poucasUnidades
                 ? `Apenas ${estoque} ${estoque === 1 ? "unidade disponível" : "unidades disponíveis"}`
