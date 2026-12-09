@@ -170,9 +170,27 @@ export default function Checkout() {
     }
   }
 
-  function adicionarLinhaPagamento() {
-    if (cartoes.length === 0) return;
-    setPagamentos((p) => [...p, { cartaoCreditoId: cartoes[0].id, valor: faltaAlocar > 0 ? faltaAlocar.toFixed(2) : "", parcelas: 1 }]);
+  // Cartões que já têm linha de pagamento. Um cartão aparece em uma linha só:
+  // duas linhas do mesmo cartão são recusadas pelo backend (cobrança dobrada).
+  const cartoesEmUso = new Set(pagamentos.map((l) => String(l.cartaoCreditoId)));
+  const proximoCartaoLivre = cartoes.find((c) => !cartoesEmUso.has(String(c.id)));
+
+  /** Acrescenta uma linha para o cartão indicado, ou para o próximo que ainda não está na compra. */
+  function adicionarLinhaPagamento(cartaoId) {
+    const cartao = cartaoId !== undefined
+      ? cartoes.find((c) => String(c.id) === String(cartaoId))
+      : proximoCartaoLivre;
+    if (!cartao) return;
+    setPagamentos((p) => [...p, { cartaoCreditoId: cartao.id, valor: faltaAlocar > 0 ? faltaAlocar.toFixed(2) : "", parcelas: 1 }]);
+  }
+
+  /** Marcar um cartão da lista cria a linha dele; desmarcar tira a linha. */
+  function alternarCartao(cartaoId) {
+    if (cartoesEmUso.has(String(cartaoId))) {
+      setPagamentos((p) => p.filter((l) => String(l.cartaoCreditoId) !== String(cartaoId)));
+    } else {
+      adicionarLinhaPagamento(cartaoId);
+    }
   }
 
   function atualizarPagamento(index, campo, valor) {
@@ -374,6 +392,46 @@ export default function Checkout() {
               Cada cartão pode ser parcelado em até {MAXIMO_DE_PARCELAS}x sem juros, com parcela mínima de {formatarBRL(PARCELA_MINIMA)}.
             </p>
 
+            {cartoes.length > 0 ? (
+              <>
+                <div className="lista-opcoes" data-testid="lista-cartoes-disponiveis" aria-label="Seus cartões" role="group">
+                  {cartoes.map((c) => {
+                    const linha = pagamentos.find((l) => String(l.cartaoCreditoId) === String(c.id));
+                    const marcado = !!linha;
+                    return (
+                      <label
+                        key={c.id}
+                        className={`opcao-selecionavel opcao-cartao${marcado ? " ativa" : ""}`}
+                        data-testid="opcao-cartao"
+                        data-cartao-id={c.id}
+                      >
+                        <input
+                          type="checkbox"
+                          data-testid="selecionar-cartao"
+                          checked={marcado}
+                          onChange={() => alternarCartao(c.id)}
+                        />
+                        <span className="opcao-conteudo">
+                          <strong>{c.apelido}</strong>
+                          <span>{c.bandeira ? `${c.bandeira} •••• ${c.ultimosDigitos}` : `•••• ${c.ultimosDigitos}`}</span>
+                        </span>
+                        {marcado && Number(linha.valor) > 0 && (
+                          <span className="opcao-cartao-valor">{formatarBRL(Number(linha.valor))}</span>
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="rotulo-cupom">
+                  Marque os cartões que quer usar. Para dividir a compra, marque mais de um e ajuste o valor de cada um.
+                </p>
+              </>
+            ) : (
+              <p className="passo-ajuda" data-testid="sem-cartoes-checkout">
+                Você ainda não tem cartão cadastrado. Cadastre um abaixo para pagar.
+              </p>
+            )}
+
             {pagamentos.map((linha, i) => (
               <div key={i} className="linha-pagamento" data-testid="linha-pagamento">
                 <select
@@ -383,7 +441,12 @@ export default function Checkout() {
                   onChange={(e) => atualizarPagamento(i, "cartaoCreditoId", e.target.value)}
                   aria-label={`Cartão da linha ${i + 1}`}
                 >
-                  {cartoes.map((c) => <option key={c.id} value={c.id}>{c.apelido} •••• {c.ultimosDigitos}</option>)}
+                  {cartoes.map((c) => (
+                    // Os outros cartões já usados ficam indisponíveis aqui: trocar para um deles repetiria o cartão.
+                    <option key={c.id} value={c.id} disabled={pagamentos.some((l, j) => j !== i && String(l.cartaoCreditoId) === String(c.id))}>
+                      {c.apelido} •••• {c.ultimosDigitos}
+                    </option>
+                  ))}
                 </select>
 
                 <div className="campo-moeda">
@@ -427,7 +490,12 @@ export default function Checkout() {
             ))}
 
             <div className="acoes-form">
-              <button className="btn btn-secundario btn-sm" data-testid="btn-usar-cartao" disabled={cartoes.length === 0} onClick={adicionarLinhaPagamento}>
+              <button
+                className="btn btn-secundario btn-sm" data-testid="btn-usar-cartao"
+                disabled={!proximoCartaoLivre}
+                title={cartoes.length > 0 && !proximoCartaoLivre ? "Todos os seus cartões já estão nesta compra" : undefined}
+                onClick={() => adicionarLinhaPagamento()}
+              >
                 <Plus size={15} strokeWidth={2.2} /> Usar um cartão
               </button>
               <button className="btn btn-secundario btn-sm" data-testid="btn-cadastrar-cartao" onClick={() => setNovoCartao(true)}>

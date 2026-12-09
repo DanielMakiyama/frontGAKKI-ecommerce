@@ -852,8 +852,8 @@ table.tabela-simples tbody tr:hover { background: var(--cor-fundo-alt); }
 .opcao-conteudo strong { color: var(--cor-tinta); font-size: 0.92rem; display: flex; align-items: center; gap: .5rem; }
 /* Cupom na lista do checkout: o valor fica à direita; o promocional que não
    pode ser marcado (já há outro) fica apagado e sem clique. */
-.opcao-cupom { align-items: center; }
-.opcao-cupom-valor { margin-left: auto; font-weight: 700; color: var(--cor-tinta); white-space: nowrap; }
+.opcao-cupom, .opcao-cartao { align-items: center; }
+.opcao-cupom-valor, .opcao-cartao-valor { margin-left: auto; font-weight: 700; color: var(--cor-tinta); white-space: nowrap; }
 .opcao-selecionavel.bloqueada { opacity: .55; cursor: not-allowed; }
 .opcao-selecionavel.bloqueada:hover { border-color: var(--cor-borda); }
 .rotulo-cupom { font-size: 0.84rem; color: var(--cor-texto-suave); margin: 0 0 .5rem; }
